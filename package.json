@@ -1,0 +1,14 @@
+{
+  "name": "virtual-classroom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Virtual classroom: React + Node/Express + MongoDB + WebRTC + Socket.io",
+  "scripts": {
+    "setup": "npm install && npm install --prefix server && npm install --prefix client",
+    "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "test:agents": "npm test --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

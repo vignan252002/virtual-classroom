@@ -1,0 +1,145 @@
+# Virtual Classroom
+
+A browser-based virtual classroom: teachers schedule classes, students join a live video room, and the teacher can see who attended. Built with React, Node.js/Express, MongoDB, JWT, WebRTC and Socket.io.
+
+## Features
+
+- Sign up and log in as a **teacher** or **student** (JWT, passwords hashed with bcrypt)
+- Role-based access: only teachers (and admins) can schedule or delete classes
+- **Subjects and enrollment**: a teacher creates a subject and shares its 6-character code, or adds students by email. Students only see and join classes of subjects they are enrolled in
+- **Today dashboard**: the day's classes with the live one highlighted, plus coming up and earlier classes
+- Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)
+- Automatic **attendance**: a student is recorded when they join a class; the teacher sees who joined and which enrolled students did not
+- Rooms of up to 6 people (WebRTC mesh; the server only relays signaling messages)
+
+## How it works
+
+```
+Browser A  <------ WebRTC video/audio (direct) ------>  Browser B
+    |                                                      |
+    +----------- Socket.io (signaling, chat) ---- Node/Express server ---- MongoDB
+```
+
+1. A user joins a room. The server replies with the list of people already in it.
+2. The newcomer sends a WebRTC offer to each of them; they answer. The server only forwards these messages.
+3. Video and audio then flow directly between browsers.
+
+## Run it in VS Code
+
+### 1. Install the tools (one time)
+
+- [Node.js](https://nodejs.org) 18 or newer (LTS is fine)
+- MongoDB, either of:
+  - **MongoDB Atlas** (free cloud database, no install): create a free cluster and copy its connection string, or
+  - **MongoDB Community Server** installed locally (connection string `mongodb://127.0.0.1:27017/virtual-classroom`)
+
+### 2. Open the project
+
+In VS Code: **File > Open Folder** and choose the `virtual-classroom` folder. Open the terminal with **Ctrl + `**.
+
+### 3. Set up the server settings
+
+Copy `server/.env.example` to `server/.env`:
+
+```
+cd server
+copy .env.example .env        # Windows
+# cp .env.example .env        # macOS / Linux
+cd ..
+```
+
+Open `server/.env` and set:
+
+- `MONGO_URI` to your Atlas or local connection string
+- `JWT_SECRET` to any long random text
+
+### 4. Install and start
+
+```
+npm run setup
+npm run dev
+```
+
+This starts the server on port 5000 and the website on port 5173. Open **http://localhost:5173**.
+
+### 5. Try it
+
+1. Sign up as a **teacher**, add a subject and note its code. Then schedule a class for it that starts now.
+2. Open a private window and sign up as a **student**. Enter the subject code and click **Enroll**.
+3. Click **Join class** in both windows. Allow the camera and microphone. You should see each other.
+4. As the teacher, click **Attendance** on the class to see the student's name.
+
+Tip: `localhost` works with the camera. To test with a phone or another computer, the page must be served over **HTTPS**, which browsers require for camera access (deploying to Render does this for you).
+
+## Project structure
+
+```
+virtual-classroom/
+  server/
+    src/index.js            Express app, MongoDB connection, Socket.io
+    src/signaling.js        Room joining, WebRTC signaling, chat, raise hand, attendance
+    src/routes/auth.js      Register, login
+    src/routes/classes.js   Schedule, delete, attendance list
+    src/routes/subjects.js  Subjects, join codes, enrolled students
+    src/access.js           Who may see and join a class
+    src/middleware/auth.js  JWT check and role check
+    src/models/             User, Subject, Class, Attendance, AgentRun
+  client/
+    src/App.jsx             Routing
+    src/pages/Login.jsx     Sign up / log in
+    src/pages/Dashboard.jsx Today's classes, schedule, teacher tools
+    src/pages/Room.jsx      Live video room (WebRTC)
+    src/components/         Icons, subject and enrollment sections
+    src/format.js           Dates, times and class status
+    src/styles.css          Colours, fonts and layout
+```
+
+## API
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| POST | /api/auth/register | anyone | Create account (teacher or student) |
+| POST | /api/auth/login | anyone | Log in, returns a JWT |
+| GET | /api/subjects | logged in | Own subjects (teacher) or enrolled subjects (student) |
+| POST | /api/subjects | teacher, admin | Create a subject with a join code |
+| POST | /api/subjects/join | student | Enroll with a code |
+| POST | /api/subjects/:id/students | subject teacher, admin | Add a student by email |
+| DELETE | /api/subjects/:id/students/:studentId | subject teacher, admin | Remove a student |
+| DELETE | /api/subjects/:id | subject teacher, admin | Delete a subject that has no classes |
+| GET | /api/classes | logged in | List the classes you may see |
+| POST | /api/classes | subject teacher, admin | Schedule a class for a subject |
+| DELETE | /api/classes/:id | class teacher, admin | Delete a class |
+| GET | /api/classes/:id/attendance | class teacher, admin | See who attended |
+
+## Ideas to extend (good for your resume)
+
+- Shared whiteboard (draw events over Socket.io or a canvas data channel)
+- Recording with the browser MediaRecorder API
+- Unit and API tests with Jest and Supertest
+- TURN server so calls work behind strict firewalls
+- Admin panel to manage users
+- Deploy: the server as a Render web service, the client as a Render static site (set `VITE_SERVER_URL` and `CLIENT_ORIGIN`)
+
+## Known limits
+
+- Mesh WebRTC does not scale past a handful of people. Larger classes need an SFU such as LiveKit or mediasoup.
+- Only a public STUN server is configured, so some networks will fail to connect without a TURN server.
+- Classes created before subjects were added have no subject. They stay visible and open to everyone; delete them when they are no longer needed.
+
+## Multi-agent class insights (first integrated workflow)
+
+The server now includes a small, auditable agent workflow for teachers/admins. From the dashboard, use **Insights** on a class to run these agents in sequence:
+
+1. **Class Context Agent** loads the class, its recorded attendance, and the students enrolled in its subject.
+2. **Attendance Analysis Agent** calculates attendance counts and a rate against the enrolled students.
+3. **Report Quality Agent** checks required fields and adds interpretation notes before returning the report.
+
+The orchestrator passes each agent's output to the next, records each step in MongoDB (`AgentRun`), retries transient failures up to two times with exponential backoff, and records failed runs. The endpoint is `POST /api/classes/:id/insights`; it uses the existing JWT and teacher/admin authorization and only allows the class teacher (or an admin) to run it.
+
+**Important scope note:** this first workflow is deterministic and database-backed; it does not call an external LLM. Attendance is compared with the students enrolled at the time the report is made. Old classes without a subject are compared with all student accounts, and the report says so. The architecture is ready for additional allow-listed agents, but no agent is allowed to execute arbitrary tools or code.
+
+Run the agent tests with:
+
+```
+npm run test:agents
+```
