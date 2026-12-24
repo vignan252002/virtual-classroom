@@ -4,7 +4,7 @@ import { Logo } from "../components/Icons.jsx";
 
 export default function Login({ onLogin }) {
   const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student", teacherCode: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -42,6 +42,11 @@ export default function Login({ onLogin }) {
                 <option value="teacher">Teacher</option>
               </select>
             </label>
+            {form.role === "teacher" && (
+              <label className="field">Teacher invite code
+                <input value={form.teacherCode} onChange={set("teacherCode")} autoComplete="off" />
+              </label>
+            )}
           </>
         )}
         <label className="field">Email

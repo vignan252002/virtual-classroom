@@ -1,0 +1,52 @@
+# Builds the website and publishes it on GitHub Pages after every push to main.
+# It needs a repository variable named SERVER_URL with the address of the server on Render.
+name: Publish website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Check the server address
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          case "$SERVER_URL" in
+            https://*) ;;
+            *) echo "::error::Add a repository variable SERVER_URL with your Render address (Settings > Secrets and variables > Actions > Variables)"; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_SERVER_URL: ${{ vars.SERVER_URL }}
+      # Lets links such as /room/123 open the app instead of an error page
+      - run: cp client/dist/index.html client/dist/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

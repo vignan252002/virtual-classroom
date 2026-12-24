@@ -1,0 +1,23 @@
+# Settings for hosting on Render (https://render.com). One service runs the server and the website.
+services:
+  - type: web
+    name: virtual-classroom
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: CLIENT_ORIGIN # the website on GitHub Pages
+        value: https://vignan252002.github.io
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TEACHER_CODE
+        generateValue: true
+      - key: MONGO_URI
+        sync: false # Render asks for this; never put it in this file

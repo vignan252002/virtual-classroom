@@ -7,7 +7,7 @@ import "./styles.css";
 // StrictMode is left off on purpose: in development it runs effects twice,
 // which would open the camera and the socket connection twice in the Room page.
 createRoot(document.getElementById("root")).render(
-  <BrowserRouter>
+  <BrowserRouter basename={import.meta.env.BASE_URL}>
     <App />
   </BrowserRouter>
 );

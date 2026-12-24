@@ -1,5 +1,6 @@
-// Backend URL: empty in development (Vite proxy), set VITE_SERVER_URL in production.
-export const SERVER_URL = import.meta.env.VITE_SERVER_URL || "";
+// Address of the server. Empty when the server delivers this website itself (and in
+// development); set VITE_SERVER_URL when the website is hosted elsewhere, like GitHub Pages.
+export const SERVER_URL = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
 
 export function getSession() {
   try {
@@ -27,6 +28,8 @@ export async function api(path, { method = "GET", body } = {}) {
       ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => {
+    throw new Error("Could not reach the server. It may be starting up, so try again in a minute.");
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || "Something went wrong");

@@ -5,6 +5,16 @@ import { signToken, requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 
+// Teachers need the invite code in TEACHER_CODE. Without one, teacher sign-up is
+// open on your own computer but closed online, so strangers can never use it by accident.
+function teacherSignupError(code) {
+  const expected = process.env.TEACHER_CODE;
+  if (!expected) {
+    return process.env.NODE_ENV === "production" ? "Teacher sign-up is closed" : null;
+  }
+  return typeof code === "string" && code.trim() === expected ? null : "That teacher invite code is not correct";
+}
+
 // Self-registration is limited to teacher and student.
 // Create an admin by changing a user's role directly in the database.
 router.post("/register", async (req, res) => {
@@ -17,6 +27,8 @@ router.post("/register", async (req, res) => {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
     }
     const safeRole = role === "teacher" ? "teacher" : "student";
+    const refused = safeRole === "teacher" && teacherSignupError(req.body.teacherCode);
+    if (refused) return res.status(403).json({ error: refused });
     const exists = await User.findOne({ email: email.toLowerCase() });
     if (exists) return res.status(409).json({ error: "Email already registered" });
 

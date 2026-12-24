@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import http from "http";
+import { existsSync } from "fs";
+import { fileURLToPath } from "url";
 import cors from "cors";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
@@ -10,7 +12,10 @@ import subjectRoutes from "./routes/subjects.js";
 import { setupSignaling } from "./signaling.js";
 
 const PORT = process.env.PORT || 5000;
-const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
+// Website addresses that may use this server. Separate several with commas.
+const CLIENT_ORIGINS = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""));
 
 if (!process.env.JWT_SECRET) {
   console.error("Missing JWT_SECRET. Copy .env.example to .env and set it.");
@@ -18,13 +23,22 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
-app.use(cors({ origin: CLIENT_ORIGIN }));
+app.use(cors({ origin: CLIENT_ORIGINS }));
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api/auth", authRoutes);
 app.use("/api/classes", classRoutes);
 app.use("/api/subjects", subjectRoutes);
+app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
+
+// Online, this server also delivers the built website. In development Vite does that instead.
+const site = fileURLToPath(new URL("../../client/dist", import.meta.url));
+if (existsSync(site)) {
+  app.use(express.static(site));
+  // Page addresses such as /room/123 are handled by the website itself
+  app.get("*", (_req, res) => res.sendFile("index.html", { root: site }));
+}
 
 // Any error a route did not handle itself ends up here instead of crashing the server
 app.use((err, _req, res, _next) => {
@@ -33,7 +47,7 @@ app.use((err, _req, res, _next) => {
 });
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: CLIENT_ORIGIN } });
+const io = new Server(server, { cors: { origin: CLIENT_ORIGINS } });
 setupSignaling(io);
 
 mongoose

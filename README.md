@@ -71,6 +71,25 @@ This starts the server on port 5000 and the website on port 5173. Open **http://
 
 Tip: `localhost` works with the camera. To test with a phone or another computer, the page must be served over **HTTPS**, which browsers require for camera access (deploying to Render does this for you).
 
+## Put it online (Render and GitHub Pages)
+
+GitHub Pages shows the website and Render runs the server behind it. GitHub Pages cannot run a server itself.
+
+**The server.** `render.yaml` holds the settings.
+
+1. In Render, choose **New > Blueprint** and connect this repository.
+2. When asked for `MONGO_URI`, enter your Atlas connection string.
+3. In Render, open the service's **Connect** menu and copy the **Outbound** addresses. Add them in Atlas under **Network Access**.
+4. Teachers sign up with the invite code. Render creates it for you: see `TEACHER_CODE` on the service's **Environment** page.
+
+**The website.** `.github/workflows/pages.yml` publishes it after every push.
+
+1. On GitHub, open **Settings > Pages** and set the source to **GitHub Actions**.
+2. Open **Settings > Secrets and variables > Actions > Variables** and add `SERVER_URL` with your Render address.
+3. Open **Actions > Publish website** and choose **Run workflow**.
+
+If you copy this project, change `CLIENT_ORIGIN` in `render.yaml` to your own GitHub Pages address.
+
 ## Project structure
 
 ```
@@ -118,7 +137,6 @@ virtual-classroom/
 - Unit and API tests with Jest and Supertest
 - TURN server so calls work behind strict firewalls
 - Admin panel to manage users
-- Deploy: the server as a Render web service, the client as a Render static site (set `VITE_SERVER_URL` and `CLIENT_ORIGIN`)
 
 ## Known limits
 
