@@ -64,7 +64,7 @@ export default function Room({ session }) {
   const [myHand, setMyHand] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
-  const [has, setHas] = useState({ mic: true, cam: true }); // what this device can use
+  const [has, setHas] = useState({ mic: true, cam: true, problem: "" }); // what this device can use, and why not
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
   const [chatNote, setChatNote] = useState("");
@@ -112,13 +112,13 @@ export default function Room({ session }) {
 
     async function start() {
       media = await getMedia();
-      const { stream, hasMic, hasCam } = media;
+      const { stream, hasMic, hasCam, problem } = media;
       if (closed) {
         stream.getTracks().forEach((t) => t.stop());
         media.close();
         return;
       }
-      setHas({ mic: hasMic, cam: hasCam });
+      setHas({ mic: hasMic, cam: hasCam, problem });
       setMicOn(hasMic);
       setCamOn(hasCam);
       statusRef.current = { ...statusRef.current, mic: hasMic, cam: hasCam };
@@ -350,10 +350,14 @@ export default function Room({ session }) {
           {error && <p className="error" role="alert">{error}</p>}
           {info && canInvite && shareOpen && <ShareClass classId={classId} info={info} onClose={() => setShareOpen(false)} />}
           {missing && localStream && (
-            <p className="notice" role="status">
-              You joined without a {missing}. {has.mic ? "Others can hear you" : "You can still watch, listen and use the chat"}.
-              To use it, allow it in the browser and reload this page.
-            </p>
+            <div className="notice notice-action" role="status">
+              <span>
+                <strong>You joined without a {missing}.</strong>{" "}
+                {has.problem || "Allow it in the browser, then try again."}{" "}
+                {has.mic ? "Others can hear you." : "You can still watch, listen and use the chat."}
+              </span>
+              <button type="button" className="btn" onClick={() => window.location.reload()}>Try again</button>
+            </div>
           )}
           {blocked && (
             <div className="notice notice-action" role="alert">
