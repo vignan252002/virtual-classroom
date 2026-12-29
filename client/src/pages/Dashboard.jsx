@@ -16,10 +16,11 @@ import { SlowNotice } from "../components/Slow.jsx";
 import { ThemeSwitch } from "../components/ThemeSwitch.jsx";
 import { api } from "../api.js";
 import { Logo, VideoIcon, CheckIcon } from "../components/Icons.jsx";
+import { Teachers } from "../components/Teachers.jsx";
 import { StudentSubjects, TeacherSubjects } from "../components/Subjects.jsx";
 import { clock, day, minutesText, moment, naming, subjectTones, timing } from "../format.js";
 
-const TABS = { today: "Today", coming: "Coming up", earlier: "Earlier", subjects: "Subjects" };
+const TABS = { today: "Today", coming: "Coming up", earlier: "Earlier", subjects: "Subjects", teachers: "Teachers" };
 
 export default function Dashboard({ session, onLogout }) {
   const { user } = session;
@@ -240,6 +241,7 @@ export default function Dashboard({ session, onLogout }) {
               { value: "coming", label: "Coming up", count: coming.length },
               { value: "earlier", label: "Earlier", count: earlier.length },
               { value: "subjects", label: "Subjects", count: subjects.length },
+              ...(user.role === "admin" ? [{ value: "teachers", label: "Teachers" }] : []),
             ].map((o) => ({ ...o, controls: "tab-panel" }))}
           />
         )}
@@ -387,6 +389,7 @@ export default function Dashboard({ session, onLogout }) {
         {classes && !canTeach && <StudentSubjects subjects={subjects} onChange={load} />}
 
         </>)}
+        {classes && tab === "teachers" && <Teachers />}
         </div>
         {confirmDialog}
       </main>

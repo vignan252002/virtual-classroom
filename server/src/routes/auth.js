@@ -1,6 +1,7 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import User from "../models/User.js";
+import { invitesRequired, returnInvite, useInvite } from "../invites.js";
 import { signToken, requireAuth } from "../middleware/auth.js";
 import { MINUTE, clientIp, createLimiter, tooMany } from "../middleware/limit.js";
 
@@ -10,13 +11,15 @@ const router = Router();
 const loginFromAddress = createLimiter({ max: 10, windowMs: 15 * MINUTE }); // one account, one address
 const loginAccount = createLimiter({ max: 100, windowMs: 15 * MINUTE }); // one account, any address
 const loginAddress = createLimiter({ max: 100, windowMs: 15 * MINUTE }); // any account, one address
+const teacherCodes = createLimiter({ max: 10, windowMs: 15 * MINUTE });
 const signUps = createLimiter({ max: 100, windowMs: 15 * MINUTE });
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
-// Anyone can sign up as a teacher or a student, but not as an admin.
-// Create an admin by changing a user's role directly in the database.
+// Anyone can sign up as a student. Teachers need a one-time code that an admin made for their email.
+// The admin is the account named in ADMIN_EMAIL.
 router.post("/register", async (req, res) => {
+  let invite = null;
   try {
     const ip = clientIp(req);
     if (!signUps.take(ip)) return tooMany(res);
@@ -37,12 +40,21 @@ router.post("/register", async (req, res) => {
     if (exists) return res.status(409).json({ error: "Email already registered" });
 
     const passwordHash = await bcrypt.hash(password, 10);
+    if (safeRole === "teacher" && invitesRequired()) {
+      if (!teacherCodes.take(ip)) return tooMany(res);
+      invite = await useInvite(email, req.body.teacherCode);
+      if (!invite) {
+        return res.status(403).json({ error: "That teacher code does not work for this email. Ask the admin for a new one." });
+      }
+      teacherCodes.giveBack(ip);
+    }
     const user = await User.create({ name, email, passwordHash, role: safeRole });
     res.status(201).json({
       token: signToken(user),
       user: { id: user._id, name: user.name, role: user.role },
     });
   } catch (err) {
+    if (invite) await returnInvite(invite).catch(() => {});
     res.status(500).json({ error: "Registration failed" });
   }
 });

@@ -529,7 +529,7 @@ td.strong { font-weight: 700; }
   .page { padding: 28px 16px 48px; gap: 36px; }
   .hero { padding: 24px 20px; border-radius: 16px; }
   .tab-panel { gap: 28px; }
-  .page .ui-seg[data-size="lg"] { --ui-seg-fs: 14px; --ui-seg-gap: 12px; }
+  .page .ui-seg[data-size="lg"] { --ui-seg-fs: 14px; --ui-seg-gap: 8px; }
   .page .ui-seg__count { display: none; }
   .schedule > .field, .schedule .length, .schedule .class-time { width: 100%; flex-basis: auto; }
   .schedule > .ui-button { margin-top: 0; }

@@ -10,7 +10,7 @@ const MIN_PASSWORD = 6;
 
 export default function Login({ onLogin, invited }) {
   const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student", teacherCode: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -60,6 +60,13 @@ export default function Login({ onLogin, invited }) {
                 <option value="teacher">Teacher</option>
               </select>
             </label>
+            {form.role === "teacher" && (
+              <label className="field">Teacher code
+                <input value={form.teacherCode} onChange={set("teacherCode")} autoComplete="off" autoCapitalize="characters"
+                  spellCheck="false" maxLength={20} aria-describedby="teacher-hint" />
+                <span id="teacher-hint" className="code-hint">The admin gives you this code. Use the email they invited.</span>
+              </label>
+            )}
           </>
         )}
         <label className="field">Email

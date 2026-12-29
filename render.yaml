@@ -17,5 +17,7 @@ services:
         value: https://vignan252002.github.io
       - key: JWT_SECRET
         generateValue: true
+      - key: ADMIN_EMAIL # sign up on the website first, then set this in Render
+        sync: false
       - key: MONGO_URI
         sync: false # Render asks for this; never put it in this file
