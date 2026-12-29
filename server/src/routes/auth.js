@@ -11,21 +11,10 @@ const loginFromAddress = createLimiter({ max: 10, windowMs: 15 * MINUTE }); // o
 const loginAccount = createLimiter({ max: 100, windowMs: 15 * MINUTE }); // one account, any address
 const loginAddress = createLimiter({ max: 100, windowMs: 15 * MINUTE }); // any account, one address
 const signUps = createLimiter({ max: 100, windowMs: 15 * MINUTE });
-const teacherCodes = createLimiter({ max: 10, windowMs: 15 * MINUTE });
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
-// Teachers need the invite code in TEACHER_CODE. Without one, teacher sign-up is
-// open on your own computer but closed online, so strangers can never use it by accident.
-function teacherSignupError(code) {
-  const expected = process.env.TEACHER_CODE;
-  if (!expected) {
-    return process.env.NODE_ENV === "production" ? "Teacher sign-up is closed" : null;
-  }
-  return typeof code === "string" && code.trim() === expected ? null : "That teacher invite code is not correct";
-}
-
-// Self-registration is limited to teacher and student.
+// Anyone can sign up as a teacher or a student, but not as an admin.
 // Create an admin by changing a user's role directly in the database.
 router.post("/register", async (req, res) => {
   try {
@@ -44,12 +33,6 @@ router.post("/register", async (req, res) => {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
     }
     const safeRole = role === "teacher" ? "teacher" : "student";
-    if (safeRole === "teacher") {
-      if (!teacherCodes.take(ip)) return tooMany(res);
-      const refused = teacherSignupError(req.body.teacherCode);
-      if (refused) return res.status(403).json({ error: refused });
-      teacherCodes.giveBack(ip);
-    }
     const exists = await User.findOne({ email });
     if (exists) return res.status(409).json({ error: "Email already registered" });
 

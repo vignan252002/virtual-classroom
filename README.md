@@ -12,7 +12,7 @@ A browser-based virtual classroom: teachers schedule classes, students join a li
 - Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)
 - Automatic **attendance**: a student is recorded when they join a class; the teacher sees who joined and which enrolled students did not
 - Join without a camera or microphone, light and dark mode, and a layout for phones
-- Limits on wrong passwords, join codes and teacher codes, and on fast chat messages
+- Limits on wrong passwords and join codes, and on fast chat messages
 - Rooms of up to 6 people (WebRTC mesh; the server only relays signaling messages)
 
 ## How it works
@@ -83,7 +83,7 @@ GitHub Pages shows the website and Render runs the server behind it. GitHub Page
 1. In Render, choose **New > Blueprint** and connect this repository.
 2. When asked for `MONGO_URI`, enter your Atlas connection string.
 3. In Render, open the service's **Connect** menu and copy the **Outbound** addresses. Add them in Atlas under **Network Access**.
-4. Teachers sign up with the invite code. Render creates it for you: see `TEACHER_CODE` on the service's **Environment** page.
+4. Anyone can sign up as a teacher or a student.
 
 **The website.** `.github/workflows/pages.yml` publishes it after every push.
 
