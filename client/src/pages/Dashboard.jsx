@@ -347,7 +347,7 @@ export default function Dashboard({ session, onLogout }) {
               <label className="field">{user.role === "admin" ? "Class for" : "Subject"}
                 <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} required>
                   {user.role === "admin" ? <option value={FOR_TEACHERS}>All teachers, no students</option> : <option value="">Choose a subject</option>}
-                  {subjects.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
+                  {subjects.map((s) => <option key={s._id} value={s._id}>{user.role === "admin" ? `Students of ${s.name}` : s.name}</option>)}
                 </select>
               </label>
               <label className="field grow">Topic (optional)
