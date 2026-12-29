@@ -49,6 +49,16 @@ async function first(...tries) {
   return { found: new MediaStream(), errors };
 }
 
+// Another microphone during the class. Throws an error with a message for the person.
+export async function getMic(micId) {
+  try {
+    const audio = micId ? { deviceId: { exact: micId } } : true;
+    return (await ask({ audio }, await isAllowed("microphone"))).getAudioTracks()[0];
+  } catch (err) {
+    throw new Error(REASONS[err.name] || "That microphone could not be used. Check that it is connected.");
+  }
+}
+
 // Stand-ins keep the video call the same for everyone, and give screen sharing a track to replace
 function blankVideo() {
   const canvas = document.createElement("canvas");
@@ -64,8 +74,12 @@ function silence() {
   return { track, close: () => audio.close() };
 }
 
-export async function getMedia() {
-  const { found, errors } = await first({ video: true, audio: true }, { audio: true }, { video: true });
+// The chosen microphone, or any other when it is not connected
+const sound = (micId) => (micId ? { deviceId: { ideal: micId } } : true);
+
+export async function getMedia(micId) {
+  const audio = sound(micId);
+  const { found, errors } = await first({ video: true, audio }, { audio }, { video: true });
   const [mic] = found.getAudioTracks();
   const [cam] = found.getVideoTracks();
   const quiet = mic ? null : silence();

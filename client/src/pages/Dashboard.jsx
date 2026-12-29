@@ -10,6 +10,7 @@ import { SegmentedControl } from "../ui/segmented-control.tsx";
 import { Loading, Skeleton } from "../ui/skeleton.tsx";
 import { ClassTime } from "../components/ClassTime.jsx";
 import { useConfirm } from "../components/Confirm.jsx";
+import { CopyLink } from "../components/CopyLink.jsx";
 import { MoreMenu } from "../components/MoreMenu.jsx";
 import { SlowNotice } from "../components/Slow.jsx";
 import { ThemeSwitch } from "../components/ThemeSwitch.jsx";
@@ -170,6 +171,12 @@ export default function Dashboard({ session, onLogout }) {
       ]} />
     );
 
+  // Links are for classes students can still join
+  const copyLink = (c) =>
+    canTeach && isMine(c) && c.t.state !== "ended" && (
+      <CopyLink classId={c._id} name={c.name} code={subjects.find((s) => s._id === c.subject?._id)?.code} onError={setError} />
+    );
+
   const attended = (c) =>
     c.attended ? <span className="mark"><CheckIcon />Attended</span> : <span>Not attended</span>;
 
@@ -264,6 +271,7 @@ export default function Dashboard({ session, onLogout }) {
                       <Button size="lg" variant={c.t.state === "live" ? "primary" : "secondary"} onClick={() => navigate(`/room/${c._id}`)}>
                         {c.t.state === "live" ? "Join class" : c.t.state === "upcoming" ? "Join early" : "Open room"}
                       </Button>
+                      {copyLink(c)}
                     </CardFooter>
                   </Card>
                 ))}
@@ -353,7 +361,7 @@ export default function Dashboard({ session, onLogout }) {
         {coming.length > 0 && (
           <section className="section" aria-labelledby="coming-heading">
             <h2 id="coming-heading">Coming up</h2>
-            <ClassTable rows={coming} tone={tone} teacherName={teacherName} last={canTeach ? "Manage" : null} cell={manage} />
+            <ClassTable rows={coming} tone={tone} teacherName={teacherName} last={canTeach ? "Manage" : null} cell={(c) => <span className="row-actions">{copyLink(c)}{manage(c)}</span>} />
           </section>
         )}
 

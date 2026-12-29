@@ -22,6 +22,15 @@ export const VideoIcon = () => (
 export const MicIcon = () => (
   <Icon><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Icon>
 );
+export const SpeakerIcon = ({ off }) => (
+  <Icon><path d="M4 9v6h4l5 4V5L8 9H4z" />{off ? <path d="M17 9.5l5 5M22 9.5l-5 5" /> : <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />}</Icon>
+);
+export const HeadsetIcon = () => (
+  <Icon><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></Icon>
+);
+export const FullIcon = ({ off }) => (
+  <Icon size={20}>{off ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}</Icon>
+);
 export const ScreenIcon = () => (
   <Icon><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 14V8M9 10.5L12 7.5l3 3" /></Icon>
 );

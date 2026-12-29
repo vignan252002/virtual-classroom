@@ -288,6 +288,7 @@ div.error { display: flex; flex-wrap: wrap; align-items: center; justify-content
 .cards .ui-crd__title { font: 700 19px/24px var(--body); }
 .cards .ui-crd__desc, .cards .ui-crd__body { font-size: 15px; }
 .cards .ui-crd__foot { padding-block: 8px 6px; }
+.row-actions { display: inline-flex; align-items: center; gap: 8px; }
 .card-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .card-loading { display: flex; flex-direction: column; gap: 12px; }
 .more, .account { min-width: 44px; min-height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--control); background: none; color: inherit; cursor: pointer; }
@@ -408,6 +409,27 @@ td.strong { font-weight: 700; }
   background: var(--night-label);
 }
 .tile .hand { position: absolute; right: 6px; top: 6px; padding: 4px; display: grid; border-radius: 6px; background: var(--gold); color: var(--ink); }
+.tile-full {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--night-line);
+  border-radius: var(--control);
+  background: var(--night-label);
+  color: var(--paper);
+  font: 700 14px var(--body);
+  cursor: pointer;
+}
+.tile-full:hover { border-color: var(--paper); }
+.tile.featured .label { max-width: calc(100% - 170px); }
+.tile.featured.full { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100dvh; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: #000000; }
+:root:has(.tile.full) { overflow: hidden; }
+.tile.full .tile-full { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
 .stage-empty { aspect-ratio: 16 / 9; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; border-radius: var(--surface); background: var(--night-panel); }
 
 .side {
@@ -464,6 +486,21 @@ td.strong { font-weight: 700; }
 
 .controls { position: sticky; bottom: 0; background: var(--night); border-top: 1px solid var(--night-line); }
 .controls .room-in { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.controls .devices { flex-direction: column; flex-wrap: nowrap; justify-content: flex-start; max-height: 60dvh; overflow-y: auto; border-bottom: 1px solid var(--night-line); }
+.devices-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.devices-head h2 { font-size: 20px; }
+.devices-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.device { flex: 1 1 240px; min-width: 0; display: grid; gap: 4px; font-size: 14px; color: var(--night-muted); }
+.device select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--night-field);
+  border-radius: var(--control);
+  background: var(--night-panel);
+  color: var(--paper);
+  font: 400 16px/1.4 var(--body);
+}
 .control {
   min-width: 100px;
   min-height: 64px;
@@ -506,19 +543,21 @@ td.strong { font-weight: 700; }
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .list { flex-basis: 120px; }
   .controls .room-in { gap: 4px; padding-block: 8px; }
-  .control { flex: 1 1 58px; min-width: 0; min-height: 56px; padding: 6px 2px; font-size: 12px; line-height: 1.2; }
+  .controls .devices { gap: 8px; }
+  .control { flex: 1 1 44px; min-width: 0; min-height: 56px; padding: 6px 2px; font-size: 12px; line-height: 1.2; }
 }
 
 /* A phone held sideways in a live class: slim bars, with the video and the chat side by side */
 @media (max-height: 500px) and (orientation: landscape) {
   .room-in { padding-block: 4px; }
+  .room-head .room-in { flex-wrap: nowrap; gap: 16px; }
   .room-head h1 { font-size: 18px; }
   .room-main { flex-wrap: nowrap; gap: 12px; padding-block: 8px; }
   .stage { flex: 3 1 0; gap: 8px; }
   .side { flex: 2 1 0; padding: 12px; }
   .list { flex-basis: 80px; }
   .tile.featured, .stage-empty { aspect-ratio: auto; height: calc(100dvh - 132px); min-height: 160px; }
-  .control { flex-direction: row; gap: 8px; min-width: 0; min-height: 44px; padding: 4px 8px; font-size: 13px; white-space: nowrap; }
-  .controls .room-in { flex-wrap: nowrap; gap: 8px; }
+  .control { flex: 0 1 auto; gap: 0; min-width: 0; min-height: 48px; padding: 2px 8px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+  .controls .room-in { flex-wrap: nowrap; gap: 4px; }
   .stage .notice { order: 1; } /* below the video */
 }

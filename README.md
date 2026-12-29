@@ -7,6 +7,7 @@ A browser-based virtual classroom: teachers schedule classes, students join a li
 - Sign up and log in as a **teacher** or **student** (JWT, passwords hashed with bcrypt)
 - Role-based access: only teachers (and admins) can schedule or delete classes
 - **Subjects and enrollment**: a teacher creates a subject and shares its 6-character code, or adds students by email. Students only see and join classes of subjects they are enrolled in
+- **Sound devices and full screen**: mute the speaker, choose a Bluetooth headset, microphone or speaker during the class, and open the large video in full screen on any device
 - **Class link**: in a live class the teacher copies a link for students. It asks them to log in or sign up, enrolls them in the subject and opens the class. Making a new subject code stops old links from enrolling anyone
 - **Today dashboard**: the day's classes with the live one highlighted, plus coming up and earlier classes
 - Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)

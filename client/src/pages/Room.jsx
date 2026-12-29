@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { io } from "socket.io-client";
 import { SERVER_URL } from "../api.js";
-import { MicIcon, VideoIcon, ScreenIcon, HandIcon, LeaveIcon, BackIcon, LinkIcon } from "../components/Icons.jsx";
+import { MicIcon, VideoIcon, ScreenIcon, HandIcon, LeaveIcon, BackIcon, LinkIcon, SpeakerIcon, HeadsetIcon, FullIcon } from "../components/Icons.jsx";
+import { Devices, useDevices } from "../components/Devices.jsx";
 import { ShareClass } from "../components/ShareClass.jsx";
-import { getMedia } from "../media.js";
+import { getMedia, getMic } from "../media.js";
 import { Avatar } from "../ui/avatar.tsx";
 import { Badge } from "../ui/badge.tsx";
 import { SegmentedControl } from "../ui/segmented-control.tsx";
@@ -23,8 +24,53 @@ const without = (obj, key) => {
   return next;
 };
 
-function VideoTile({ person, me, featured, onFeature, onBlocked }) {
+// Fills the screen with one video. iPhones only allow this for their own player, so there
+// (and wherever the browser says no) the video fills the browser window instead.
+function useFullScreen() {
+  const [full, setFull] = useState(false);
+
+  useEffect(() => {
+    if (!full) return;
+    // Leaving with the Esc key, the back gesture or the browser's own button
+    const left = () => !(document.fullscreenElement || document.webkitFullscreenElement) && setFull(false);
+    const key = (e) => e.key === "Escape" && setFull(false);
+    document.addEventListener("fullscreenchange", left);
+    document.addEventListener("webkitfullscreenchange", left);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("fullscreenchange", left);
+      document.removeEventListener("webkitfullscreenchange", left);
+      document.removeEventListener("keydown", key);
+      const leave = document.exitFullscreen || document.webkitExitFullscreen;
+      if (document.fullscreenElement || document.webkitFullscreenElement) Promise.resolve(leave.call(document)).catch(() => {});
+    };
+  }, [full]);
+
+  async function open(element) {
+    setFull(true);
+    try {
+      await (element.requestFullscreen || element.webkitRequestFullscreen).call(element);
+    } catch {
+      // the video still fills the browser window
+    }
+  }
+  return [full, open, () => setFull(false)];
+}
+
+function VideoTile({ person, me, featured, onFeature, onBlocked, speakerOn, speaker }) {
   const ref = useRef(null);
+  const tileRef = useRef(null);
+  const [full, openFull, closeFull] = useFullScreen();
+
+  useEffect(() => {
+    if (!featured) closeFull();
+  }, [featured]);
+
+  // Play through the chosen speaker. One that is gone falls back to the normal one.
+  useEffect(() => {
+    if (!me) ref.current.setSinkId?.(speaker).catch(() => {});
+  }, [speaker]);
+
   useEffect(() => {
     ref.current.srcObject = person.stream || null;
     if (!person.stream) return;
@@ -34,11 +80,16 @@ function VideoTile({ person, me, featured, onFeature, onBlocked }) {
 
   const label = `${person.name}${me ? " (you)" : ""}${person.mic ? "" : ", muted"}`;
   return (
-    <div className={`tile ${featured ? "featured" : ""}`}>
+    <div ref={tileRef} className={`tile ${featured ? "featured" : ""} ${full ? "full" : ""}`}>
       {!person.cam && <span className="initials" aria-hidden="true">{initials(person.name)}</span>}
-      <video ref={ref} className={person.cam ? "" : "hidden"} autoPlay playsInline muted={me} />
+      <video ref={ref} className={person.cam ? "" : "hidden"} autoPlay playsInline muted={me || !speakerOn} />
       {person.hand && <span className="hand"><HandIcon /></span>}
       <span className="label">{label}</span>
+      {featured && (
+        <button type="button" className="tile-full" onClick={() => (full ? closeFull() : openFull(tileRef.current))}>
+          <FullIcon off={full} />{full ? "Exit full screen" : "Full screen"}
+        </button>
+      )}
       {!featured && (
         <button type="button" className="tile-pick" onClick={onFeature} aria-label={`Show ${person.name} large`} />
       )}
@@ -66,6 +117,14 @@ export default function Room({ session }) {
   const [camOn, setCamOn] = useState(true);
   const [has, setHas] = useState({ mic: true, cam: true, problem: "" }); // what this device can use, and why not
   const [sharing, setSharing] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
+  const [micId, setMicId] = useState(() => localStorage.getItem("mic") || ""); // "" lets the browser choose
+  const [speakerId, setSpeakerId] = useState(() => localStorage.getItem("speaker") || "");
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
+  const [deviceNote, setDeviceNote] = useState("");
+  const devices = useDevices(!!localStream);
+  const speaker = devices.speakers.some((d) => d.deviceId === speakerId) ? speakerId : "";
   const [error, setError] = useState("");
   const [chatNote, setChatNote] = useState("");
   const [shareOpen, setShareOpen] = useState(null); // null until we know whether anyone is here
@@ -78,6 +137,8 @@ export default function Room({ session }) {
   const pendingRef = useRef({}); // socketId -> ICE candidates that arrived early
   const statusRef = useRef({ mic: true, cam: true, hand: false });
   const chatEndRef = useRef(null);
+  const micOnRef = useRef(true);
+  micOnRef.current = micOn;
 
   useEffect(() => {
     let closed = false;
@@ -111,7 +172,7 @@ export default function Room({ session }) {
     }
 
     async function start() {
-      media = await getMedia();
+      media = await getMedia(micId);
       const { stream, hasMic, hasCam, problem } = media;
       if (closed) {
         stream.getTracks().forEach((t) => t.stop());
@@ -236,6 +297,57 @@ export default function Room({ session }) {
     const list = chatEndRef.current?.parentElement;
     if (list) list.scrollTop = list.scrollHeight;
   }, [messages, tab]);
+
+  // Swap the microphone for everyone in the class, without leaving it
+  async function chooseMic(id, remember = true) {
+    setMicBusy(true);
+    setDeviceNote("");
+    try {
+      const track = await getMic(id);
+      const stream = localRef.current;
+      if (!stream?.active && !socketRef.current?.connected) return track.stop(); // left the class meanwhile
+      const on = has.mic ? micOnRef.current : true;
+      track.enabled = on;
+      stream.getAudioTracks().forEach((old) => {
+        stream.removeTrack(old);
+        old.stop();
+      });
+      stream.addTrack(track);
+      Object.values(pcsRef.current).forEach((pc) =>
+        pc.getSenders().find((s) => s.track?.kind === "audio")?.replaceTrack(track)
+      );
+      setLocalStream((shown) => new MediaStream([...shown.getVideoTracks(), track]));
+      setHas((h) => ({ ...h, mic: true }));
+      setMicOn(on);
+      setMicId(id);
+      if (remember) localStorage.setItem("mic", id);
+    } catch (err) {
+      setDeviceNote(err.message);
+      return false;
+    } finally {
+      setMicBusy(false);
+    }
+    return true;
+  }
+
+  // The headset in use was switched off or ran out of battery: carry on with another microphone
+  const mic = localStream?.getAudioTracks()[0];
+  useEffect(() => {
+    if (!mic || !has.mic) return;
+    const lost = async () => {
+      if (await chooseMic("", false)) return;
+      setHas((h) => ({ ...h, mic: false }));
+      setMicOn(false);
+      setDevicesOpen(true);
+    };
+    mic.addEventListener("ended", lost);
+    return () => mic.removeEventListener("ended", lost);
+  }, [mic, has.mic]);
+
+  function chooseSpeaker(id) {
+    setSpeakerId(id);
+    localStorage.setItem("speaker", id);
+  }
 
   function toggleMic() {
     localRef.current?.getAudioTracks().forEach((t) => (t.enabled = !micOn));
@@ -379,6 +491,8 @@ export default function Room({ session }) {
                   featured={p.id === featured.id}
                   onFeature={() => setPinned(p.id)}
                   onBlocked={() => setBlocked(true)}
+                  speakerOn={speakerOn}
+                  speaker={speaker}
                 />
               ))}
             </div>
@@ -451,9 +565,16 @@ export default function Room({ session }) {
       </main>
 
       <footer className="controls">
+        {devicesOpen && localStream && (
+          <Devices devices={devices} mic={micId} speaker={speaker} onMic={chooseMic} onSpeaker={chooseSpeaker}
+            busy={micBusy} note={deviceNote} onClose={() => setDevicesOpen(false)} />
+        )}
         <div className="room-in">
           <button className="control" disabled={!localStream || !has.mic} aria-pressed={micOn} onClick={toggleMic}>
             <MicIcon />{!has.mic ? "No mic" : micOn ? "Mic on" : "Mic off"}
+          </button>
+          <button className="control" aria-pressed={speakerOn} onClick={() => setSpeakerOn(!speakerOn)}>
+            <SpeakerIcon off={!speakerOn} />{speakerOn ? "Speaker on" : "Speaker off"}
           </button>
           <button className="control" disabled={!localStream || !has.cam} aria-pressed={camOn} onClick={toggleCam}>
             <VideoIcon />{!has.cam ? "No camera" : camOn ? "Camera on" : "Camera off"}
@@ -465,6 +586,9 @@ export default function Room({ session }) {
           )}
           <button className={`control ${myHand ? "hand-up" : ""}`} disabled={!info} onClick={() => setMyHand(!myHand)}>
             <HandIcon />{myHand ? "Lower hand" : "Raise hand"}
+          </button>
+          <button className="control" disabled={!localStream} aria-expanded={devicesOpen} onClick={() => setDevicesOpen(!devicesOpen)}>
+            <HeadsetIcon />Devices
           </button>
           <button className="control leave" onClick={() => nav("/")}><LeaveIcon />Leave class</button>
         </div>
