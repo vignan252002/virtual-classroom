@@ -1,12 +1,20 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { Logo } from "../components/Icons.jsx";
+import { SlowNotice } from "../components/Slow.jsx";
+import { ThemeSwitch } from "../components/ThemeSwitch.jsx";
+import { Button } from "../ui/button.tsx";
+import { SegmentedControl } from "../ui/segmented-control.tsx";
 
-export default function Login({ onLogin }) {
+const MIN_PASSWORD = 6;
+
+export default function Login({ onLogin, invited }) {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "student", teacherCode: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const short = MIN_PASSWORD - form.password.length;
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -27,9 +35,19 @@ export default function Login({ onLogin }) {
 
   return (
     <main className="center">
+      <div className="login-picture" aria-hidden="true" />
       <form className="login" onSubmit={submit}>
-        <span className="brand"><Logo />Classroom</span>
+        <div className="login-top">
+          <span className="brand"><Logo />Classroom</span>
+          <ThemeSwitch />
+        </div>
         <h1>{mode === "login" ? "Log in to join your class" : "Create your account"}</h1>
+        {invited && <p>{mode === "login" ? "New here? Choose Sign up. You go straight to the class after that." : "You go straight to the class after that."}</p>}
+        <SegmentedControl
+          size="lg" fullWidth aria-label="Log in or sign up" value={mode} disabled={busy}
+          onChange={(next) => { setError(""); setMode(next); }}
+          options={[{ value: "login", label: "Log in" }, { value: "register", label: "Sign up" }]}
+        />
 
         {mode === "register" && (
           <>
@@ -52,25 +70,26 @@ export default function Login({ onLogin }) {
         <label className="field">Email
           <input type="email" value={form.email} onChange={set("email")} autoComplete="email" required />
         </label>
-        <label className="field">{mode === "login" ? "Password" : "Password (6 or more characters)"}
+        <label className="field">Password
           <input
             type="password"
             value={form.password}
             onChange={set("password")}
             autoComplete={mode === "login" ? "current-password" : "new-password"}
+            aria-describedby={mode === "register" ? "password-hint" : undefined}
             required
           />
         </label>
+        {mode === "register" && (
+          <p id="password-hint" className={`code-hint ${short <= 0 ? "ok" : ""}`}>
+            {form.password === "" ? `Use ${MIN_PASSWORD} or more characters`
+              : short > 0 ? `${short} more ${short === 1 ? "character" : "characters"} needed` : "Long enough"}
+          </p>
+        )}
 
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn big" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Log in" : "Sign up"}</button>
-
-        <p className="muted small">
-          {mode === "login" ? "New here? " : "Already have an account? "}
-          <button type="button" className="link" onClick={() => { setError(""); setMode(mode === "login" ? "register" : "login"); }}>
-            {mode === "login" ? "Sign up" : "Log in"}
-          </button>
-        </p>
+        <Button type="submit" size="lg" disabled={busy}>{busy ? "Please wait" : mode === "login" ? "Log in" : "Create account"}</Button>
+        <SlowNotice waiting={busy} />
       </form>
     </main>
   );

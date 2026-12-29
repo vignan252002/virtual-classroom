@@ -33,5 +33,15 @@ export const HandIcon = () => (
 export const LeaveIcon = () => (
   <Icon><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10" /></Icon>
 );
+export const LinkIcon = () => (
+  <Icon size={18}><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 17" /></Icon>
+);
 export const BackIcon = () => <Icon size={18}><path d="M15 4l-8 8 8 8" /></Icon>;
 export const CheckIcon = () => <Icon size={16}><path d="M4 13l5 5L20 6" /></Icon>;
+export const MoreIcon = () => (
+  <Icon size={20}><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="4" /></Icon>
+);
+export const SunIcon = () => (
+  <Icon size={16}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5" /></Icon>
+);
+export const MoonIcon = () => <Icon size={16}><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /></Icon>;

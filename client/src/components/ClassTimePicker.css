@@ -1,0 +1,31 @@
+/* Astryx in the classroom's colours */
+:root {
+  --color-accent: var(--brand);
+  --color-accent-muted: var(--tint);
+  --color-on-accent: var(--on-brand);
+  --color-background-surface: var(--white);
+  --color-background-popover: var(--white);
+  --color-background-card: var(--white);
+  --color-background-muted: var(--tint);
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--muted);
+  --color-text-disabled: var(--muted);
+  --color-text-accent: var(--brand);
+  --color-text-error: var(--red);
+  --color-icon-primary: var(--ink);
+  --color-icon-secondary: var(--muted);
+  --color-icon-accent: var(--brand);
+  --color-border: var(--line);
+  --color-border-emphasized: var(--muted);
+  --color-border-control: var(--muted);
+  --color-error: var(--red);
+  --font-family-body: var(--body);
+  --font-family-heading: var(--display);
+  --font-size-sm: 0.9375rem;
+  --font-size-base: 1rem;
+  --size-element-lg: 44px;
+  --radius-element: var(--control);
+}
+/* The box around the text shows the focus, so the text itself does not need a second outline */
+.class-time input:focus-visible { outline: none; }
+.class-time :has(> input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: var(--control); }

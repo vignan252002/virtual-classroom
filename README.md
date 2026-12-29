@@ -7,9 +7,11 @@ A browser-based virtual classroom: teachers schedule classes, students join a li
 - Sign up and log in as a **teacher** or **student** (JWT, passwords hashed with bcrypt)
 - Role-based access: only teachers (and admins) can schedule or delete classes
 - **Subjects and enrollment**: a teacher creates a subject and shares its 6-character code, or adds students by email. Students only see and join classes of subjects they are enrolled in
+- **Class link**: in a live class the teacher copies a link for students. It asks them to log in or sign up, enrolls them in the subject and opens the class. Making a new subject code stops old links from enrolling anyone
 - **Today dashboard**: the day's classes with the live one highlighted, plus coming up and earlier classes
 - Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)
 - Automatic **attendance**: a student is recorded when they join a class; the teacher sees who joined and which enrolled students did not
+- Join without a camera or microphone, light and dark mode, and a layout for phones
 - Limits on wrong passwords, join codes and teacher codes, and on fast chat messages
 - Rooms of up to 6 people (WebRTC mesh; the server only relays signaling messages)
 
@@ -110,6 +112,11 @@ virtual-classroom/
     src/pages/Dashboard.jsx Today's classes, schedule, teacher tools
     src/pages/Room.jsx      Live video room (WebRTC)
     src/components/         Icons, subject and enrollment sections
+    src/ui/                 Interface pieces from affectUI (MIT licence, see src/ui/LICENSE)
+    src/assets/             The classroom pictures on the login page, made in Blender
+    src/components/ClassTimePicker.jsx  The calendar for class times, from Astryx (MIT licence)
+    src/media.js            Camera and microphone, with stand-ins for people without them
+    src/theme.js            Light and dark mode
     src/format.js           Dates, times and class status
     src/styles.css          Colours, fonts and layout
 ```

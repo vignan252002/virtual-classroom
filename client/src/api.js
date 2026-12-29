@@ -2,10 +2,17 @@
 // development); set VITE_SERVER_URL when the website is hosted elsewhere, like GitHub Pages.
 export const SERVER_URL = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
 
+// Logins last 7 days; after that the server refuses them, so ask for a new login
+function expired(token) {
+  const { exp } = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  return exp * 1000 <= Date.now();
+}
+
 export function getSession() {
   try {
     const raw = localStorage.getItem("session");
-    return raw ? JSON.parse(raw) : null;
+    const session = raw ? JSON.parse(raw) : null;
+    return session && !expired(session.token) ? session : null;
   } catch {
     return null;
   }
@@ -32,6 +39,6 @@ export async function api(path, { method = "GET", body } = {}) {
     throw new Error("Could not reach the server. It may be starting up, so try again in a minute.");
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Something went wrong");
+  if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong"), { status: res.status });
   return data;
 }

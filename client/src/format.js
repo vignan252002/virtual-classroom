@@ -12,6 +12,8 @@ export function day(date) {
   return new Date(date).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
 }
 
+export const moment = (date) => `${day(date)}, ${clock(date)}`;
+
 export function minutesText(n) {
   if (n < 1) return "less than a minute";
   if (n < 60) return `${n} minute${n === 1 ? "" : "s"}`;
@@ -39,4 +41,11 @@ export function timing(cls, now) {
     minutesIn: Math.floor((now - start) / 60000),
     progress: Math.min(1, Math.max(0, (now - start) / length)),
   };
+}
+
+// Gives each subject in someone's list its own colour (.tone-0 to .tone-7 in styles.css; after 8 they repeat).
+// Sorted by id, which grows with time, so a subject a teacher adds does not change the older ones.
+export function subjectTones(subjects) {
+  const ids = subjects.map((s) => s._id).sort();
+  return (id) => (ids.includes(id) ? `tone tone-${ids.indexOf(id) % 8}` : "");
 }

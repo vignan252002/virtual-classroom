@@ -2,11 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { io } from "socket.io-client";
 import { SERVER_URL } from "../api.js";
-import { MicIcon, VideoIcon, ScreenIcon, HandIcon, LeaveIcon, BackIcon } from "../components/Icons.jsx";
+import { MicIcon, VideoIcon, ScreenIcon, HandIcon, LeaveIcon, BackIcon, LinkIcon } from "../components/Icons.jsx";
+import { ShareClass } from "../components/ShareClass.jsx";
+import { getMedia } from "../media.js";
+import { Avatar } from "../ui/avatar.tsx";
+import { Badge } from "../ui/badge.tsx";
+import { SegmentedControl } from "../ui/segmented-control.tsx";
+import { Spinner } from "../ui/spinner.tsx";
 import { initials, clock, minutesText, naming, timing } from "../format.js";
 
 // Free public STUN server. For users behind strict firewalls you would also need a TURN server.
 const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+// Phone browsers cannot share the screen, so the button is left out there
+const canShare = Boolean(navigator.mediaDevices?.getDisplayMedia);
 
 const without = (obj, key) => {
   const next = { ...obj };
@@ -14,10 +23,13 @@ const without = (obj, key) => {
   return next;
 };
 
-function VideoTile({ person, me, featured, onFeature }) {
+function VideoTile({ person, me, featured, onFeature, onBlocked }) {
   const ref = useRef(null);
   useEffect(() => {
-    if (ref.current) ref.current.srcObject = person.stream || null;
+    ref.current.srcObject = person.stream || null;
+    if (!person.stream) return;
+    // Browsers may refuse to play sound until someone clicks, for example after a reload
+    ref.current.play().catch((err) => err.name === "NotAllowedError" && onBlocked());
   }, [person.stream]);
 
   const label = `${person.name}${me ? " (you)" : ""}${person.mic ? "" : ", muted"}`;
@@ -52,9 +64,12 @@ export default function Room({ session }) {
   const [myHand, setMyHand] = useState(false);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
+  const [has, setHas] = useState({ mic: true, cam: true }); // what this device can use
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
   const [chatNote, setChatNote] = useState("");
+  const [shareOpen, setShareOpen] = useState(null); // null until we know whether anyone is here
+  const [blocked, setBlocked] = useState(false); // the browser waits for a click before it plays video
 
   const socketRef = useRef(null);
   const localRef = useRef(null); // camera + mic stream
@@ -66,6 +81,7 @@ export default function Room({ session }) {
 
   useEffect(() => {
     let closed = false;
+    let media = null;
     const pcs = pcsRef.current;
     const pending = pendingRef.current;
 
@@ -95,17 +111,17 @@ export default function Room({ session }) {
     }
 
     async function start() {
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      } catch {
-        if (!closed) setError("Could not use your camera or microphone. Allow access in the browser, then reload this page.");
-        return;
-      }
+      media = await getMedia();
+      const { stream, hasMic, hasCam } = media;
       if (closed) {
         stream.getTracks().forEach((t) => t.stop());
+        media.close();
         return;
       }
+      setHas({ mic: hasMic, cam: hasCam });
+      setMicOn(hasMic);
+      setCamOn(hasCam);
+      statusRef.current = { ...statusRef.current, mic: hasMic, cam: hasCam };
       localRef.current = stream;
       setLocalStream(stream);
 
@@ -123,7 +139,7 @@ export default function Room({ session }) {
       socket.on("connect_error", (e) => setError(`Connection failed: ${e.message}`));
       socket.on("disconnect", (reason) => {
         // "server" and "client" disconnects are on purpose and do not reconnect
-        if (!closed && !/^io (server|client) disconnect$/.test(reason)) setError("Connection lost. Reconnecting...");
+        if (!closed && !/^io (server|client) disconnect$/.test(reason)) setError("Connection lost. Reconnecting.");
       });
       // Removed by the teacher, or this class was opened in another tab
       socket.on("room-closed", (reason) => {
@@ -141,6 +157,7 @@ export default function Room({ session }) {
       // We just joined: connect to everyone already in the room (we send the offers).
       socket.on("room-peers", async (peers) => {
         peers.forEach((p) => upsert(p.id, p));
+        setShareOpen((open) => open ?? peers.length === 0);
         for (const p of peers) {
           const pc = createPeer(p);
           const offer = await pc.createOffer();
@@ -203,6 +220,7 @@ export default function Room({ session }) {
       closeAll();
       localRef.current?.getTracks().forEach((t) => t.stop());
       screenRef.current?.getTracks().forEach((t) => t.stop());
+      media?.close();
     };
   }, [classId, session.token]);
 
@@ -259,6 +277,11 @@ export default function Room({ session }) {
     }
   }
 
+  function playAll() {
+    setBlocked(false);
+    document.querySelectorAll(".tile video").forEach((v) => v.play().catch(() => {}));
+  }
+
   function sendChat(e) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -291,8 +314,11 @@ export default function Room({ session }) {
         ? `Starts at ${clock(t.start)}`
         : `Ended at ${clock(t.end)}`);
 
+  const canInvite = user.role !== "student";
+  const missing = !has.mic && !has.cam ? "camera or microphone" : !has.cam ? "camera" : !has.mic ? "microphone" : "";
+
   return (
-    <div className="room">
+    <div className="room" data-theme="dark">
       <header className="room-head">
         <div className="room-in">
           <Link className="back" to="/"><BackIcon />Today</Link>
@@ -311,14 +337,34 @@ export default function Room({ session }) {
             </strong>
           )}
           {info && <span className="muted">{people.length} in class</span>}
+          {info && canInvite && (
+            <button type="button" className="btn plain share-open" aria-expanded={!!shareOpen} onClick={() => setShareOpen(!shareOpen)}>
+              <LinkIcon />Share class link
+            </button>
+          )}
         </div>
       </header>
 
       <main className="room-in room-main">
         <section className="stage" aria-label="Video">
           {error && <p className="error" role="alert">{error}</p>}
+          {info && canInvite && shareOpen && <ShareClass classId={classId} info={info} onClose={() => setShareOpen(false)} />}
+          {missing && localStream && (
+            <p className="notice" role="status">
+              You joined without a {missing}. {has.mic ? "Others can hear you" : "You can still watch, listen and use the chat"}.
+              To use it, allow it in the browser and reload this page.
+            </p>
+          )}
+          {blocked && (
+            <div className="notice notice-action" role="alert">
+              Your browser is waiting for a click before it plays the class.
+              <button type="button" className="btn" onClick={playAll}>Play video and sound</button>
+            </div>
+          )}
           {people.length === 0 ? (
-            <p className="stage-empty">{error ? "No video to show" : "Waiting for your camera and microphone..."}</p>
+            <div className="stage-empty">
+              {error ? "No video to show" : <><Spinner size={28} />Choose whether to allow your camera and microphone. You can join without them.</>}
+            </div>
           ) : (
             <div className="tiles">
               {people.map((p) => (
@@ -328,6 +374,7 @@ export default function Room({ session }) {
                   me={p.id === "me"}
                   featured={p.id === featured.id}
                   onFeature={() => setPinned(p.id)}
+                  onBlocked={() => setBlocked(true)}
                 />
               ))}
             </div>
@@ -335,13 +382,14 @@ export default function Room({ session }) {
         </section>
 
         <aside className="side" aria-label="Class panel">
-          <div className="tabs">
-            {[["chat", "Chat"], ["people", "People"], ["notes", "My notes"]].map(([id, name]) => (
-              <button key={id} type="button" className="tab" aria-pressed={tab === id} onClick={() => setTab(id)}>
-                {name}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            size="lg" fullWidth aria-label="Class panel" value={tab} onChange={setTab}
+            options={[
+              { value: "chat", label: "Chat" },
+              { value: "people", label: "People", count: people.length },
+              { value: "notes", label: "Notes" },
+            ]}
+          />
 
           {handNames.length > 0 && <p className="notice" role="status">Hand raised: {handNames.join(", ")}</p>}
           {myHand && <p className="notice" role="status">Your hand is raised. Everyone in the class can see it.</p>}
@@ -349,7 +397,7 @@ export default function Room({ session }) {
           {tab === "chat" && (
             <>
               <ul className="list" aria-live="polite">
-                {messages.length === 0 && <li className="muted">No messages yet.</li>}
+                {messages.length === 0 && <li className="muted">No messages yet</li>}
                 {messages.map((m, i) => (
                   <li key={i}>
                     <span className="small">
@@ -377,13 +425,13 @@ export default function Room({ session }) {
             <ul className="list">
               {people.map((p) => (
                 <li key={p.id} className="person">
-                  <span>
+                  <Avatar name={p.name} size={32} aria-hidden="true" />
+                  <span className="person-name">
                     <strong>{p.name}{p.id === "me" ? " (you)" : ""}</strong>
-                    {p.role !== "student" && <span className="muted small"> {p.role === "teacher" ? "Teacher" : "Admin"}</span>}
+                    {p.role !== "student" && <span className="muted small">{p.role === "teacher" ? "Teacher" : "Admin"}</span>}
                   </span>
-                  <span className="muted small">
-                    {[p.hand && "Hand raised", p.mic ? "Mic on" : "Muted"].filter(Boolean).join(", ")}
-                  </span>
+                  {p.hand && <Badge tone="warning" size="md">Hand raised</Badge>}
+                  <Badge tone={p.mic ? "success" : "neutral"} size="md">{p.mic ? "Mic on" : "Muted"}</Badge>
                 </li>
               ))}
             </ul>
@@ -400,15 +448,17 @@ export default function Room({ session }) {
 
       <footer className="controls">
         <div className="room-in">
-          <button className="control" disabled={!localStream} aria-pressed={micOn} onClick={toggleMic}>
-            <MicIcon />{micOn ? "Mic on" : "Mic off"}
+          <button className="control" disabled={!localStream || !has.mic} aria-pressed={micOn} onClick={toggleMic}>
+            <MicIcon />{!has.mic ? "No mic" : micOn ? "Mic on" : "Mic off"}
           </button>
-          <button className="control" disabled={!localStream} aria-pressed={camOn} onClick={toggleCam}>
-            <VideoIcon />{camOn ? "Camera on" : "Camera off"}
+          <button className="control" disabled={!localStream || !has.cam} aria-pressed={camOn} onClick={toggleCam}>
+            <VideoIcon />{!has.cam ? "No camera" : camOn ? "Camera on" : "Camera off"}
           </button>
-          <button className="control" disabled={!localStream} aria-pressed={sharing} onClick={toggleShare}>
-            <ScreenIcon />{sharing ? "Stop sharing" : "Share screen"}
-          </button>
+          {canShare && (
+            <button className="control" disabled={!localStream} aria-pressed={sharing} onClick={toggleShare}>
+              <ScreenIcon />{sharing ? "Stop sharing" : "Share screen"}
+            </button>
+          )}
           <button className={`control ${myHand ? "hand-up" : ""}`} disabled={!info} onClick={() => setMyHand(!myHand)}>
             <HandIcon />{myHand ? "Lower hand" : "Raise hand"}
           </button>
