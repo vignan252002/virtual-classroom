@@ -1,27 +1,24 @@
-import { createHash, randomInt } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import TeacherInvite from "./models/TeacherInvite.js";
 import User from "./models/User.js";
 
 const DAYS_VALID = 14;
-// No 0/O or 1/I/L, so codes are easy to read out loud
-const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-const tidy = (code) => (typeof code === "string" ? code.replace(/[\s-]/g, "").toUpperCase() : "");
-const fingerprint = (code) => createHash("sha256").update(tidy(code)).digest("hex");
+const fingerprint = (code) => createHash("sha256").update(typeof code === "string" ? code : "").digest("hex");
 
 // Without an admin, teachers can sign up freely on your own computer but never online
 export const invitesRequired = () => process.env.NODE_ENV === "production" || !!process.env.ADMIN_EMAIL;
 
-// Make a code for this email. An earlier code for the same email stops working.
+// Make the secret part of an invitation link. An earlier link for the same email stops working.
 export async function createInvite(email) {
-  const letters = Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+  const code = randomBytes(24).toString("base64url");
   const expiresAt = new Date(Date.now() + DAYS_VALID * 24 * 60 * 60 * 1000);
   await TeacherInvite.updateOne(
     { email },
-    { $set: { codeHash: fingerprint(letters), expiresAt, usedAt: null } },
+    { $set: { codeHash: fingerprint(code), expiresAt, usedAt: null } },
     { upsert: true }
   );
-  return { code: `${letters.slice(0, 4)}-${letters.slice(4)}`, expiresAt };
+  return { code, expiresAt };
 }
 
 // Use up the code in one step, so it cannot be used twice at the same moment

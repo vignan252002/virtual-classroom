@@ -6,6 +6,14 @@ export function classLink(classId, code) {
   return `${window.location.origin}${import.meta.env.BASE_URL}#${invite}`;
 }
 
+// The link in a teacher's invitation email: <website>/#teacher=<email>&code=<secret>, or null
+export function readTeacherInvite(hash) {
+  const invite = new URLSearchParams(hash.slice(1));
+  const email = invite.get("teacher");
+  const code = invite.get("code");
+  return email && code ? { email, code } : null;
+}
+
 // The invite in the address, or null
 export function readInvite(hash) {
   const invite = new URLSearchParams(hash.slice(1));

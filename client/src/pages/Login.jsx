@@ -6,11 +6,11 @@ import { ThemeSwitch } from "../components/ThemeSwitch.jsx";
 import { Button } from "../ui/button.tsx";
 import { SegmentedControl } from "../ui/segmented-control.tsx";
 
-const MIN_PASSWORD = 6;
+export const MIN_PASSWORD = 6;
 
 export default function Login({ onLogin, invited, ended }) {
   const [mode, setMode] = useState("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student", teacherCode: "" });
+  const [form, setForm] = useState({ name: "", email: "", password: "", role: "student" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -55,19 +55,15 @@ export default function Login({ onLogin, invited, ended }) {
             <label className="field">Full name
               <input value={form.name} onChange={set("name")} autoComplete="name" required />
             </label>
-            <label className="field">I am a
-              <select value={form.role} onChange={set("role")}>
-                <option value="student">Student</option>
-                <option value="teacher">Teacher</option>
-              </select>
-            </label>
-            {form.role === "teacher" && (
-              <label className="field">Teacher code
-                <input value={form.teacherCode} onChange={set("teacherCode")} autoComplete="off" autoCapitalize="characters"
-                  spellCheck="false" maxLength={20} aria-describedby="teacher-hint" />
-                <span id="teacher-hint" className="code-hint">The admin gives you this code. Use the email they invited.</span>
+            {import.meta.env.DEV ? (
+              // On your own computer, without an admin, anyone can try both roles
+              <label className="field">I am a
+                <select value={form.role} onChange={set("role")}>
+                  <option value="student">Student</option>
+                  <option value="teacher">Teacher</option>
+                </select>
               </label>
-            )}
+            ) : <p className="code-hint">Signing up is for students. Teachers get a link by email from the admin.</p>}
           </>
         )}
         <label className="field">Email

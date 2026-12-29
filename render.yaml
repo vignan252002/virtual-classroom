@@ -19,5 +19,9 @@ services:
         generateValue: true
       - key: ADMIN_EMAIL # sign up on the website first, then set this in Render
         sync: false
+      - key: BREVO_API_KEY # sends the invitation emails; from brevo.com, only ever put in Render
+        sync: false
+      - key: MAIL_FROM # the sender address you verified in Brevo
+        sync: false
       - key: MONGO_URI
         sync: false # Render asks for this; never put it in this file

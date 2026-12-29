@@ -10,14 +10,11 @@ import authRoutes from "./routes/auth.js";
 import classRoutes from "./routes/classes.js";
 import subjectRoutes from "./routes/subjects.js";
 import teacherRoutes from "./routes/teachers.js";
+import { CLIENT_ORIGINS } from "./origins.js";
 import { makeAdmin } from "./invites.js";
 import { setupSignaling } from "./signaling.js";
 
 const PORT = process.env.PORT || 5000;
-// Website addresses that may use this server. Separate several with commas.
-const CLIENT_ORIGINS = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map((origin) => origin.trim().replace(/\/+$/, ""));
 
 if (!process.env.JWT_SECRET) {
   console.error("Missing JWT_SECRET. Copy .env.example to .env and set it.");

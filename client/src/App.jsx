@@ -5,12 +5,15 @@ import Dashboard from "./pages/Dashboard.jsx";
 import Room from "./pages/Room.jsx";
 import JoinByLink from "./pages/JoinByLink.jsx";
 import { getSession, saveSession, clearSession } from "./api.js";
-import { readInvite } from "./invite.js";
+import TeacherInvite from "./pages/TeacherInvite.jsx";
+import { readInvite, readTeacherInvite } from "./invite.js";
 
 export default function App() {
   const [session, setSession] = useState(getSession());
   const [ended, setEnded] = useState(false); // the server refused the login they had
-  const invite = readInvite(useLocation().hash);
+  const { hash } = useLocation();
+  const invite = readInvite(hash);
+  const teacherInvite = readTeacherInvite(hash);
 
   useEffect(() => {
     const onEnded = () => {
@@ -30,6 +33,8 @@ export default function App() {
     clearSession();
     setSession(null);
   };
+
+  if (teacherInvite) return <TeacherInvite invite={teacherInvite} user={session?.user} onLogin={onLogin} />;
 
   if (!session) {
     return (

@@ -16,7 +16,7 @@ const signUps = createLimiter({ max: 100, windowMs: 15 * MINUTE });
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
-// Anyone can sign up as a student. Teachers need a one-time code that an admin made for their email.
+// Anyone can sign up as a student. Teachers need the one-time link that an admin sent to their email.
 // The admin is the account named in ADMIN_EMAIL.
 router.post("/register", async (req, res) => {
   let invite = null;
@@ -44,7 +44,7 @@ router.post("/register", async (req, res) => {
       if (!teacherCodes.take(ip)) return tooMany(res);
       invite = await useInvite(email, req.body.teacherCode);
       if (!invite) {
-        return res.status(403).json({ error: "That teacher code does not work for this email. Ask the admin for a new one." });
+        return res.status(403).json({ error: "Teachers need a working invitation link. Ask the admin for a new one." });
       }
       teacherCodes.giveBack(ip);
     }

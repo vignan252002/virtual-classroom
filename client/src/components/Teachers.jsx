@@ -4,11 +4,11 @@ import { day } from "../format.js";
 import { Button } from "../ui/button.tsx";
 import { useConfirm } from "./Confirm.jsx";
 
-// Admin: invite teachers with a one-time code, and see who teaches here
+// Admin: invite teachers by email, and see who teaches here
 export function Teachers() {
   const [data, setData] = useState(null); // { teachers, invites }
   const [email, setEmail] = useState("");
-  const [made, setMade] = useState(null); // the newest code: { email, code, expiresAt }
+  const [made, setMade] = useState(null); // the newest invitation: { email, link, expiresAt, sent }
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,14 +33,14 @@ export function Teachers() {
     run(async () => {
       setMade(null);
       setCopied(false);
-      setMade(await api("/teachers/invites", { method: "POST", body: { email: address } }));
+      setMade(await api("/teachers/invites", { method: "POST", body: { email: address, site: `${window.location.origin}${import.meta.env.BASE_URL}` } }));
       setEmail("");
     });
 
   function cancel(i) {
     ask({
       title: `Cancel the invitation for ${i.email}?`,
-      description: "Their code stops working.",
+      description: "Their link stops working.",
       confirmLabel: "Cancel invitation",
       danger: true,
       onConfirm: () => run(async () => {
@@ -50,15 +50,12 @@ export function Teachers() {
     });
   }
 
-  const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
   async function copy() {
     try {
-      await navigator.clipboard.writeText(
-        `You are invited to teach on Classroom.\n1. Open ${site}\n2. Choose Sign up, then Teacher\n3. Use this email: ${made.email}\n4. Your teacher code: ${made.code}\nThe code works once, until ${day(made.expiresAt)}.`
-      );
+      await navigator.clipboard.writeText(made.link);
       setCopied(true);
     } catch {
-      setError("The message could not be copied. Write the code down instead.");
+      setError("The link could not be copied. Select it in the box and copy it.");
     }
   }
 
@@ -69,30 +66,35 @@ export function Teachers() {
         <label className="field grow">Teacher’s email
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" maxLength={254} required />
         </label>
-        <Button type="submit" size="lg" disabled={busy}>Make code</Button>
+        <Button type="submit" size="lg" disabled={busy}>{busy ? "Please wait" : "Send invitation"}</Button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
 
       {made && (
         <div className="panel" role="status">
-          <h3>Code for {made.email}</h3>
-          <p><strong className="code">{made.code}</strong></p>
-          <p className="muted">Copy it now, because it is not shown again. It works once, only for this email, until {day(made.expiresAt)}.</p>
-          <div><Button size="lg" onClick={copy}>{copied ? "Copied" : "Copy message for the teacher"}</Button></div>
+          <h3>{made.sent ? `Invitation sent to ${made.email}` : `The email to ${made.email} was not sent`}</h3>
+          <p>{made.sent
+            ? "The teacher opens the link in the email, chooses a password and can start. If it does not arrive, they should look in spam."
+            : "The invitation is ready. Copy the link and send it to the teacher yourself."}</p>
+          {!made.sent && <label className="field">Link for this teacher only
+            <input value={made.link} readOnly onFocus={(e) => e.target.select()} />
+          </label>}
+          <div><Button size="lg" variant={made.sent ? "secondary" : undefined} onClick={copy}>{copied ? "Copied" : "Copy link"}</Button></div>
+          <p className="muted">The link works once, until {day(made.expiresAt)}. Send it to nobody else.</p>
         </div>
       )}
 
       {data?.invites.length > 0 && (
         <>
           <h3>Waiting to sign up</h3>
-          <People heads={["Email", "Code works until", "Manage"]}>
+          <People heads={["Email", "Link works until", "Manage"]}>
             {data.invites.map((i) => (
               <tr key={i._id}>
                 <td className="strong">{i.email}</td>
                 <td>{new Date(i.expiresAt) > new Date() ? day(i.expiresAt) : "Ran out"}</td>
                 <td className="cell-end">
                   <span className="row-actions">
-                    <button className="link" disabled={busy} aria-label={`New code for ${i.email}`} onClick={() => invite(i.email)}>New code</button>
+                    <button className="link" disabled={busy} aria-label={`Send a new link to ${i.email}`} onClick={() => invite(i.email)}>Send again</button>
                     <button className="link danger" disabled={busy} aria-label={`Cancel the invitation for ${i.email}`} onClick={() => cancel(i)}>Cancel</button>
                   </span>
                 </td>

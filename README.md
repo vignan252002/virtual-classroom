@@ -13,8 +13,8 @@ A browser-based virtual classroom: teachers schedule classes, students join a li
 - Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)
 - Automatic **attendance**: a student is recorded when they join a class; the teacher sees who joined and which enrolled students did not
 - Join without a camera or microphone, light and dark mode, and a layout for phones
-- **Teacher invitations**: the admin makes a code for a teacher's email; it works once and for 14 days
-- Limits on wrong passwords, join codes and teacher codes, and on fast chat messages
+- **Teacher invitations**: the admin enters a teacher's email and the website sends a link; the teacher chooses a password and is logged in. The link works once and for 14 days
+- Limits on wrong passwords, join codes and invitation links, and on fast chat messages
 - Rooms of up to 6 people (WebRTC mesh; the server only relays signaling messages)
 
 ## How it works
@@ -85,7 +85,8 @@ GitHub Pages shows the website and Render runs the server behind it. GitHub Page
 1. In Render, choose **New > Blueprint** and connect this repository.
 2. When asked for `MONGO_URI`, enter your Atlas connection string.
 3. In Render, open the service's **Connect** menu and copy the **Outbound** addresses. Add them in Atlas under **Network Access**.
-4. To become the admin, sign up on the website as a student. Then set `ADMIN_EMAIL` to that email on the service's **Environment** page in Render, and log in again after it restarts. The admin makes a one-time code for each teacher in the **Teachers** tab.
+4. To become the admin, sign up on the website as a student. Then set `ADMIN_EMAIL` to that email on the service's **Environment** page in Render, and log in again after it restarts. The admin invites each teacher by email in the **Teachers** tab.
+5. To let the website send those emails, make a free account at [Brevo](https://www.brevo.com), verify a sender address and create an API key. Set `BREVO_API_KEY` and `MAIL_FROM` (the sender address) in Render. Without them, the admin copies the link and sends it.
 
 **The website.** `.github/workflows/pages.yml` publishes it after every push.
 
@@ -137,7 +138,7 @@ virtual-classroom/
 | POST | /api/subjects/:id/code | subject teacher, admin | Replace the join code |
 | DELETE | /api/subjects/:id | subject teacher, admin | Delete a subject that has no classes |
 | GET | /api/teachers | admin | List teachers and open invitations |
-| POST | /api/teachers/invites | admin | Make a one-time teacher code for an email |
+| POST | /api/teachers/invites | admin | Email a one-time link to a new teacher |
 | DELETE | /api/teachers/invites/:id | admin | Cancel an invitation |
 | GET | /api/classes | logged in | List the classes you may see |
 | POST | /api/classes | subject teacher, admin | Schedule a class for a subject |
