@@ -389,7 +389,7 @@ export default function Dashboard({ session, onLogout }) {
         {classes && !canTeach && <StudentSubjects subjects={subjects} onChange={load} />}
 
         </>)}
-        {classes && tab === "teachers" && <Teachers />}
+        {classes && tab === "teachers" && <Teachers onChange={load} />}
         </div>
         {confirmDialog}
       </main>

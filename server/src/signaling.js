@@ -39,6 +39,13 @@ export function removeFromLiveClasses(io, userId, subjectId) {
   }
 }
 
+// This account was removed, so end every live class it is in
+export function removeFromAllClasses(io, userId, reason) {
+  for (const socket of io.sockets.sockets.values()) {
+    if (socket.user.id === userId) sendOut(socket, reason);
+  }
+}
+
 export function setupSignaling(io) {
   io.use(async (socket, next) => {
     try {

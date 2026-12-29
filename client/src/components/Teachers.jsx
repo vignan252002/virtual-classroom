@@ -4,8 +4,9 @@ import { day } from "../format.js";
 import { Button } from "../ui/button.tsx";
 import { useConfirm } from "./Confirm.jsx";
 
-// Admin: invite teachers by email, and see who teaches here
-export function Teachers() {
+// Admin: invite teachers by email, see who teaches here, and remove them.
+// onChange runs after subjects moved to someone else.
+export function Teachers({ onChange }) {
   const [data, setData] = useState(null); // { teachers, invites }
   const [email, setEmail] = useState("");
   const [made, setMade] = useState(null); // the newest invitation: { email, link, expiresAt, sent }
@@ -46,6 +47,29 @@ export function Teachers() {
       onConfirm: () => run(async () => {
         await api(`/teachers/invites/${i._id}`, { method: "DELETE" });
         if (made?.email === i.email) setMade(null);
+      }),
+    });
+  }
+
+  function remove(t) {
+    const others = data.teachers.filter((o) => o._id !== t._id);
+    let handTo = ""; // empty: the admin
+    ask({
+      title: `Remove ${t.name}?`,
+      description: "They are logged out and cannot log in again. To come back, they need a new invitation from you.",
+      children: t.subjects.length > 0 && (
+        <label className="field">Who takes over {t.subjects.join(", ")}?
+          <select key={t._id} defaultValue="" onChange={(e) => { handTo = e.target.value; }}>
+            <option value="">Me</option>
+            {others.map((o) => <option key={o._id} value={o._id}>{o.name} ({o.email})</option>)}
+          </select>
+        </label>
+      ),
+      confirmLabel: "Remove teacher",
+      danger: true,
+      onConfirm: () => run(async () => {
+        await api(`/teachers/${t._id}`, { method: "DELETE", body: { handTo } });
+        onChange();
       }),
     });
   }
@@ -108,8 +132,17 @@ export function Teachers() {
         <>
           <h3>Teachers</h3>
           {data.teachers.length === 0 ? <p className="muted">No teachers yet</p> : (
-            <People heads={["Name", "Email"]}>
-              {data.teachers.map((t) => <tr key={t._id}><td className="strong">{t.name}</td><td>{t.email}</td></tr>)}
+            <People heads={["Name", "Email", "Subjects", "Manage"]}>
+              {data.teachers.map((t) => (
+                <tr key={t._id}>
+                  <td className="strong">{t.name}</td>
+                  <td>{t.email}</td>
+                  <td>{t.subjects.join(", ") || "No subjects"}</td>
+                  <td className="cell-end">
+                    <button className="link danger" disabled={busy} aria-label={`Remove ${t.name}, ${t.email}`} onClick={() => remove(t)}>Remove</button>
+                  </td>
+                </tr>
+              ))}
             </People>
           )}
         </>

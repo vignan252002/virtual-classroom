@@ -13,7 +13,7 @@ A browser-based virtual classroom: teachers schedule classes, students join a li
 - Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)
 - Automatic **attendance**: a student is recorded when they join a class; the teacher sees who joined and which enrolled students did not
 - Join without a camera or microphone, light and dark mode, and a layout for phones
-- **Teacher invitations**: the admin enters a teacher's email and the website sends a link; the teacher chooses a password and is logged in. The link works once and for 14 days
+- **Teacher invitations**: the admin enters a teacher's email and the website sends a link; the teacher chooses a password and is logged in. The link works once and for 14 days. The admin can also remove a teacher and choose who takes over their subjects
 - Limits on wrong passwords, join codes and invitation links, and on fast chat messages
 - Rooms of up to 6 people (WebRTC mesh; the server only relays signaling messages)
 
@@ -140,6 +140,7 @@ virtual-classroom/
 | GET | /api/teachers | admin | List teachers and open invitations |
 | POST | /api/teachers/invites | admin | Email a one-time link to a new teacher |
 | DELETE | /api/teachers/invites/:id | admin | Cancel an invitation |
+| DELETE | /api/teachers/:id | admin | Remove a teacher; `handTo` names the teacher who takes over, otherwise the admin does |
 | GET | /api/classes | logged in | List the classes you may see |
 | POST | /api/classes | subject teacher, admin | Schedule a class for a subject |
 | DELETE | /api/classes/:id | class teacher, admin | Delete a class |
