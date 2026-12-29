@@ -20,6 +20,7 @@ import { Teachers } from "../components/Teachers.jsx";
 import { StudentSubjects, TeacherSubjects } from "../components/Subjects.jsx";
 import { clock, day, minutesText, moment, naming, subjectTones, timing } from "../format.js";
 
+const FOR_TEACHERS = "teachers"; // the admin's choice in the subject list for a class without students
 const TABS = { today: "Today", coming: "Coming up", earlier: "Earlier", subjects: "Subjects", teachers: "Teachers" };
 
 export default function Dashboard({ session, onLogout }) {
@@ -32,7 +33,7 @@ export default function Dashboard({ session, onLogout }) {
   const [now, setNow] = useState(Date.now());
   const [classes, setClasses] = useState(null); // null until loaded
   const [subjects, setSubjects] = useState([]);
-  const [subjectId, setSubjectId] = useState("");
+  const [subjectId, setSubjectId] = useState(user.role === "admin" ? FOR_TEACHERS : "");
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
   const [noTime, setNoTime] = useState(false); // tried to schedule without a day and time
@@ -73,7 +74,7 @@ export default function Dashboard({ session, onLogout }) {
       await api("/classes", {
         method: "POST",
         // Send an exact moment, so the server's own time zone does not matter
-        body: { subjectId, title, scheduledAt: new Date(when).toISOString(), durationMinutes: Number(length) },
+        body: { ...(subjectId === FOR_TEACHERS ? { forTeachers: true } : { subjectId }), title, scheduledAt: new Date(when).toISOString(), durationMinutes: Number(length) },
       });
       setTitle("");
       setWhen("");
@@ -113,7 +114,7 @@ export default function Dashboard({ session, onLogout }) {
     try {
       const data = await api(`/classes/${c._id}/attendance`);
       setInsightReport(null);
-      setAttendance({ title: c.name, rows: data.attendance, absent: data.absent || [] });
+      setAttendance({ title: c.name, people: c.forTeachers ? "Teacher" : "Student", rows: data.attendance, absent: data.absent || [] });
     } catch (err) {
       setError(err.message);
     }
@@ -142,6 +143,7 @@ export default function Dashboard({ session, onLogout }) {
       const date = isToday(next) ? "today" : `on ${day(next.t.start)}`;
       return `Your next class is ${next.name}, ${date} at ${clock(next.t.start)}.`;
     }
+    if (subjects.length === 0 && user.role === "admin") return "Schedule a class for your teachers in the Coming up tab.";
     if (subjects.length === 0) {
       return canTeach
         ? "Start by adding a subject in the Subjects tab, then schedule its classes."
@@ -161,7 +163,7 @@ export default function Dashboard({ session, onLogout }) {
     canTeach && isMine(c) && (
       <MoreMenu label={`Manage ${c.name}`} items={[
         { label: "Attendance", onSelect: () => showAttendance(c) },
-        { label: "Insights", disabled: insightBusy, onSelect: () => generateInsights(c) },
+        ...(c.forTeachers ? [] : [{ label: "Insights", disabled: insightBusy, onSelect: () => generateInsights(c) }]),
         { label: "Delete class", danger: true, divider: true, onSelect: () => ask({
           title: "Delete this class?",
           description: `${c.name}, ${day(c.t.start)} at ${clock(c.t.start)}. Its attendance records are deleted too.`,
@@ -172,7 +174,7 @@ export default function Dashboard({ session, onLogout }) {
       ]} />
     );
 
-  // Links are for classes students can still join
+  // Links are for classes people can still join
   const copyLink = (c) =>
     canTeach && isMine(c) && c.t.state !== "ended" && (
       <CopyLink classId={c._id} name={c.name} code={subjects.find((s) => s._id === c.subject?._id)?.code} onError={setError} />
@@ -308,12 +310,12 @@ export default function Dashboard({ session, onLogout }) {
               <Button variant="secondary" onClick={() => setAttendance(null)}>Close</Button>
             </div>
             {attendance.rows.length + attendance.absent.length === 0 ? (
-              <p className="muted">No students have joined yet</p>
+              <p className="muted">No {attendance.people.toLowerCase()}s have joined yet</p>
             ) : (
               <div className="scroll">
                 <table>
                   <thead>
-                    <tr><th scope="col">Student</th><th scope="col">Email</th><th scope="col">Joined at</th></tr>
+                    <tr><th scope="col">{attendance.people}</th><th scope="col">Email</th><th scope="col">Joined at</th></tr>
                   </thead>
                   <tbody>
                     {attendance.rows.map((r) => (
@@ -338,13 +340,13 @@ export default function Dashboard({ session, onLogout }) {
         )}
 
         {tab === "coming" && (<>
-        {canTeach && subjects.length > 0 && (
+        {canTeach && (subjects.length > 0 || user.role === "admin") && (
           <section className="section" aria-labelledby="schedule-heading">
             <h2 id="schedule-heading">Schedule a class</h2>
             <form className="schedule" onSubmit={create}>
-              <label className="field">Subject
+              <label className="field">{user.role === "admin" ? "Class for" : "Subject"}
                 <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} required>
-                  <option value="">Choose a subject</option>
+                  {user.role === "admin" ? <option value={FOR_TEACHERS}>All teachers, no students</option> : <option value="">Choose a subject</option>}
                   {subjects.map((s) => <option key={s._id} value={s._id}>{s.name}</option>)}
                 </select>
               </label>

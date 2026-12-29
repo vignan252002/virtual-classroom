@@ -4,6 +4,7 @@ import Class from "../models/Class.js";
 import Attendance from "../models/Attendance.js";
 import AgentRun from "../models/AgentRun.js";
 import Subject from "../models/Subject.js";
+import User from "../models/User.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { wrap } from "../middleware/wrap.js";
 import { visibleClasses } from "../access.js";
@@ -31,8 +32,12 @@ router.get("/", wrap(async (req, res) => {
 
 router.post("/", requireRole("teacher", "admin"), wrap(async (req, res) => {
   const { subjectId, scheduledAt, durationMinutes = 60 } = req.body;
+  const forTeachers = req.body.forTeachers === true;
+  if (forTeachers && req.user.role !== "admin") {
+    return res.status(403).json({ error: "Only the admin can schedule a class for teachers" });
+  }
   const topic = typeof req.body.title === "string" ? req.body.title.trim() : "";
-  if (!mongoose.isValidObjectId(subjectId) || !scheduledAt) {
+  if ((!forTeachers && !mongoose.isValidObjectId(subjectId)) || !scheduledAt) {
     return res.status(400).json({ error: "Subject and date/time are required" });
   }
   const when = new Date(scheduledAt);
@@ -42,6 +47,16 @@ router.post("/", requireRole("teacher", "admin"), wrap(async (req, res) => {
   const minutes = Number(durationMinutes);
   if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) {
     return res.status(400).json({ error: "Length must be between 5 and 480 minutes" });
+  }
+  if (forTeachers) {
+    const created = await Class.create({
+      title: topic || "Teachers’ meeting",
+      forTeachers,
+      scheduledAt: when,
+      durationMinutes: minutes,
+      teacher: req.user.id,
+    });
+    return res.status(201).json({ class: created });
   }
   const subject = await Subject.findById(subjectId);
   if (!subject) return res.status(404).json({ error: "Subject not found" });
@@ -83,6 +98,7 @@ router.post("/:id/insights", requireRole("teacher", "admin"), wrap(async (req, r
   if (req.user.role !== "admin" && cls.teacher.toString() !== req.user.id) {
     return res.status(403).json({ error: "Only the class teacher can generate insights" });
   }
+  if (cls.forTeachers) return res.status(400).json({ error: "Insights are for classes with students" });
 
   try {
     const run = await agentOrchestrator.run({
@@ -110,13 +126,16 @@ router.get("/:id/attendance", requireRole("teacher", "admin"), wrap(async (req, 
   const records = await Attendance.find({ classId: cls._id })
     .sort({ joinedAt: 1 })
     .populate("userId", "name email");
-  // Enrolled students who have not joined. Unknown for old classes without a subject.
-  let absent = null;
-  if (cls.subject) {
+  // Who should be here: all teachers or the enrolled students. Unknown for old classes without a subject.
+  let expected = null;
+  if (cls.forTeachers) {
+    expected = await User.find({ role: "teacher" }).select("name email").sort({ name: 1 });
+  } else if (cls.subject) {
     const subject = await Subject.findById(cls.subject).populate("students", "name email");
-    const joined = new Set(records.map((r) => String(r.userId?._id)));
-    absent = (subject?.students || []).filter((s) => !joined.has(String(s._id)));
+    expected = subject?.students || [];
   }
+  const joined = new Set(records.map((r) => String(r.userId?._id)));
+  const absent = expected && expected.filter((u) => !joined.has(String(u._id)));
   res.json({ attendance: records, absent });
 }));
 

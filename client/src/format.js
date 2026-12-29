@@ -24,6 +24,7 @@ export function minutesText(n) {
 
 // Classes show their subject first, and the topic too when it says something more
 export function naming(cls) {
+  if (cls.forTeachers) return { name: cls.title, topic: "Teachers only" };
   const name = cls.subject?.name || cls.title;
   return { name, topic: cls.title !== name ? cls.title : "" };
 }

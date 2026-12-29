@@ -66,7 +66,9 @@ export function setupSignaling(io) {
       const cls = await Class.findById(classId);
       if (!cls) return socket.emit("room-error", "Class not found");
       if (!(await canJoinClass(socket.user, cls))) {
-        return socket.emit("room-error", "You are not enrolled in this subject. Ask the teacher for the subject code.");
+        return socket.emit("room-error", cls.forTeachers
+          ? "This class is only for teachers."
+          : "You are not enrolled in this subject. Ask the teacher for the subject code.");
       }
       await cls.populate([
         { path: "teacher", select: "name" },
@@ -97,6 +99,7 @@ export function setupSignaling(io) {
       socket.emit("room-info", {
         title: cls.title,
         subject: cls.subject,
+        forTeachers: cls.forTeachers,
         teacher: cls.teacher?.name || "Unknown",
         scheduledAt: cls.scheduledAt,
         durationMinutes: cls.durationMinutes,
@@ -104,8 +107,8 @@ export function setupSignaling(io) {
       // Tell the newcomer who is already here; the newcomer sends the offers.
       socket.emit("room-peers", members.map(describe));
 
-      // Record attendance for students (once per class)
-      if (socket.user.role === "student") {
+      // Record attendance once per class: students, or teachers when the class is for them
+      if (socket.user.role === (cls.forTeachers ? "teacher" : "student")) {
         try {
           await Attendance.updateOne(
             { classId, userId: socket.user.id },

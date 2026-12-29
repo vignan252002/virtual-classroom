@@ -413,11 +413,15 @@ export default function Room({ session }) {
   const me = { id: "me", name: user.name, role: user.role, mic: micOn, cam: videoOn, hand: myHand, stream: localStream };
   const others = Object.entries(remotes).map(([id, p]) => ({ ...p, id }));
   const people = localStream ? [me, ...others] : others;
-  // Large picture: whoever was clicked, else the teacher, else the first other person, else us
+  // Large picture: whoever was clicked, else who leads the class, else the first other person, else us.
+  // The admin leads a class for teachers, and other classes when no teacher is there.
+  const leading = (role) => others.find((p) => p.role === role) || (user.role === role ? me : null);
   const featured =
     people.find((p) => p.id === pinned) ||
-    others.find((p) => p.role === "teacher") ||
-    (user.role === "teacher" ? me : others[0] || me);
+    (!info?.forTeachers && leading("teacher")) ||
+    leading("admin") ||
+    others[0] ||
+    me;
 
   const handNames = others.filter((p) => p.hand).map((p) => p.name);
   const t = info && timing(info, now);
@@ -429,7 +433,7 @@ export default function Room({ session }) {
         ? `Starts at ${clock(t.start)}`
         : `Ended at ${clock(t.end)}`);
 
-  const canInvite = user.role !== "student";
+  const canInvite = info?.forTeachers ? user.role === "admin" : user.role !== "student";
   const missing = !has.mic && !has.cam ? "camera or microphone" : !has.cam ? "camera" : !has.mic ? "microphone" : "";
 
   return (

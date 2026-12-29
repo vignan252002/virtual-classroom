@@ -141,6 +141,7 @@ virtual-classroom/
 | POST | /api/teachers/invites | admin | Email a one-time link to a new teacher |
 | DELETE | /api/teachers/invites/:id | admin | Cancel an invitation |
 | DELETE | /api/teachers/:id | admin | Remove a teacher; `handTo` names the teacher who takes over, otherwise the admin does |
+| POST | /api/classes with `forTeachers` | admin | Schedule a class only teachers can see and join |
 | GET | /api/classes | logged in | List the classes you may see |
 | POST | /api/classes | subject teacher, admin | Schedule a class for a subject |
 | DELETE | /api/classes/:id | class teacher, admin | Delete a class |
