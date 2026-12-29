@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
@@ -9,9 +9,20 @@ import { readInvite } from "./invite.js";
 
 export default function App() {
   const [session, setSession] = useState(getSession());
+  const [ended, setEnded] = useState(false); // the server refused the login they had
   const invite = readInvite(useLocation().hash);
 
+  useEffect(() => {
+    const onEnded = () => {
+      setSession(null);
+      setEnded(true);
+    };
+    window.addEventListener("session-ended", onEnded);
+    return () => window.removeEventListener("session-ended", onEnded);
+  }, []);
+
   const onLogin = (s) => {
+    setEnded(false);
     saveSession(s);
     setSession(s);
   };
@@ -23,7 +34,7 @@ export default function App() {
   if (!session) {
     return (
       <Routes>
-        <Route path="*" element={<Login onLogin={onLogin} invited={!!invite} />} />
+        <Route path="*" element={<Login onLogin={onLogin} invited={!!invite} ended={ended} />} />
       </Routes>
     );
   }

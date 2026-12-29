@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { io } from "socket.io-client";
-import { SERVER_URL } from "../api.js";
+import { endSession, SERVER_URL } from "../api.js";
 import { MicIcon, VideoIcon, ScreenIcon, HandIcon, LeaveIcon, BackIcon, LinkIcon, SpeakerIcon, HeadsetIcon, FullIcon } from "../components/Icons.jsx";
 import { Devices, useDevices } from "../components/Devices.jsx";
 import { ShareClass } from "../components/ShareClass.jsx";
@@ -197,7 +197,10 @@ export default function Room({ session }) {
         socket.emit("status", statusRef.current);
         socket.emit("join-room", classId);
       });
-      socket.on("connect_error", (e) => setError(`Connection failed: ${e.message}`));
+      socket.on("connect_error", (e) => {
+        if (e.message === "Unauthorized") return endSession(session.token);
+        setError(`Connection failed: ${e.message}`);
+      });
       socket.on("disconnect", (reason) => {
         // "server" and "client" disconnects are on purpose and do not reconnect
         if (!closed && !/^io (server|client) disconnect$/.test(reason)) setError("Connection lost. Reconnecting.");

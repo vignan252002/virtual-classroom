@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import Class from "./models/Class.js";
 import Attendance from "./models/Attendance.js";
 import { canJoinClass } from "./access.js";
-import { verifyToken } from "./middleware/auth.js";
+import { userFromToken } from "./middleware/auth.js";
 import { createLimiter } from "./middleware/limit.js";
 
 // Mesh WebRTC: every participant connects directly to every other one.
@@ -40,12 +40,12 @@ export function removeFromLiveClasses(io, userId, subjectId) {
 }
 
 export function setupSignaling(io) {
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
-      socket.user = verifyToken(socket.handshake.auth?.token);
-      next();
+      socket.user = await userFromToken(socket.handshake.auth?.token);
+      next(socket.user ? undefined : new Error("Unauthorized"));
     } catch {
-      next(new Error("Unauthorized"));
+      next(new Error("The server could not check your login. Please try again."));
     }
   });
 

@@ -8,7 +8,7 @@ import { SegmentedControl } from "../ui/segmented-control.tsx";
 
 const MIN_PASSWORD = 6;
 
-export default function Login({ onLogin, invited }) {
+export default function Login({ onLogin, invited, ended }) {
   const [mode, setMode] = useState("login");
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "student", teacherCode: "" });
   const [error, setError] = useState("");
@@ -42,6 +42,7 @@ export default function Login({ onLogin, invited }) {
           <ThemeSwitch />
         </div>
         <h1>{mode === "login" ? "Log in to join your class" : "Create your account"}</h1>
+        {ended && <p role="status">You were logged out. Please log in again.</p>}
         {invited && <p>{mode === "login" ? "New here? Choose Sign up. You go straight to the class after that." : "You go straight to the class after that."}</p>}
         <SegmentedControl
           size="lg" fullWidth aria-label="Log in or sign up" value={mode} disabled={busy}
