@@ -48,12 +48,15 @@ app.use((err, _req, res, _next) => {
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: CLIENT_ORIGINS } });
+app.set("io", io); // routes use this to reach people in live classes
 setupSignaling(io);
 
 mongoose
   .connect(process.env.MONGO_URI)
   .then(() => {
-    server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+    // On your own computer, only this computer can connect. Online, everyone can.
+    const host = process.env.NODE_ENV === "production" ? undefined : "localhost";
+    server.listen(PORT, host, () => console.log(`Server running on port ${PORT}`));
   })
   .catch((err) => {
     console.error("MongoDB connection failed:", err.message);

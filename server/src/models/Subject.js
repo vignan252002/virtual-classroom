@@ -8,6 +8,8 @@ const subjectSchema = new mongoose.Schema(
     teacher: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     code: { type: String, required: true, unique: true }, // students type this to enroll
     students: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+    // Removed by the teacher: the code no longer works for them, only being added by email does
+    removed: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
   },
   { timestamps: true }
 );

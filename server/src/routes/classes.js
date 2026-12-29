@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Class from "../models/Class.js";
 import Attendance from "../models/Attendance.js";
+import AgentRun from "../models/AgentRun.js";
 import Subject from "../models/Subject.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { wrap } from "../middleware/wrap.js";
@@ -67,7 +68,9 @@ router.delete("/:id", requireRole("teacher", "admin"), wrap(async (req, res) => 
     return res.status(403).json({ error: "Only the class teacher can delete it" });
   }
   await cls.deleteOne();
+  // Both hold student names or emails, so they go with the class
   await Attendance.deleteMany({ classId: cls._id });
+  await AgentRun.deleteMany({ classId: cls._id });
   res.json({ ok: true });
 }));
 

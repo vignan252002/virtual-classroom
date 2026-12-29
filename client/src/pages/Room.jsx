@@ -54,6 +54,7 @@ export default function Room({ session }) {
   const [camOn, setCamOn] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
+  const [chatNote, setChatNote] = useState("");
 
   const socketRef = useRef(null);
   const localRef = useRef(null); // camera + mic stream
@@ -121,7 +122,18 @@ export default function Room({ session }) {
       });
       socket.on("connect_error", (e) => setError(`Connection failed: ${e.message}`));
       socket.on("disconnect", (reason) => {
-        if (!closed && reason !== "io client disconnect") setError("Connection lost. Reconnecting...");
+        // "server" and "client" disconnects are on purpose and do not reconnect
+        if (!closed && !/^io (server|client) disconnect$/.test(reason)) setError("Connection lost. Reconnecting...");
+      });
+      // Removed by the teacher, or this class was opened in another tab
+      socket.on("room-closed", (reason) => {
+        closeAll();
+        setRemotes({});
+        setInfo(null);
+        localRef.current?.getTracks().forEach((t) => t.stop());
+        screenRef.current?.getTracks().forEach((t) => t.stop());
+        setLocalStream(null);
+        setError(reason);
       });
       socket.on("room-error", (m) => setError(m));
       socket.on("room-info", setInfo);
@@ -162,6 +174,9 @@ export default function Room({ session }) {
         }
       });
 
+      // The newcomer sends the video offer; until then show them without a picture
+      socket.on("peer-joined", (p) => upsert(p.id, p));
+
       socket.on("peer-status", (p) => setRemotes((r) => (r[p.id] ? { ...r, [p.id]: { ...r[p.id], ...p } } : r)));
 
       socket.on("peer-left", (id) => {
@@ -172,6 +187,10 @@ export default function Room({ session }) {
       });
 
       socket.on("chat", (msg) => setMessages((m) => [...m, msg]));
+      socket.on("chat-refused", (unsent) => {
+        setChatNote("You are sending messages too quickly. Wait a few seconds and try again.");
+        setText((current) => current || unsent);
+      });
     }
 
     start();
@@ -243,6 +262,7 @@ export default function Room({ session }) {
   function sendChat(e) {
     e.preventDefault();
     if (!text.trim()) return;
+    setChatNote("");
     socketRef.current?.emit("chat", text);
     setText("");
   }
@@ -348,6 +368,7 @@ export default function Room({ session }) {
                     value={text} onChange={(e) => setText(e.target.value)} />
                   <button className="btn" disabled={!info}>Send</button>
                 </div>
+                {chatNote && <p className="notice" role="status">{chatNote}</p>}
               </form>
             </>
           )}

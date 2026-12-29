@@ -10,6 +10,7 @@ A browser-based virtual classroom: teachers schedule classes, students join a li
 - **Today dashboard**: the day's classes with the live one highlighted, plus coming up and earlier classes
 - Live video room: large main speaker, camera, microphone, screen sharing, text chat, raise hand, people list, private notes (saved in the browser)
 - Automatic **attendance**: a student is recorded when they join a class; the teacher sees who joined and which enrolled students did not
+- Limits on wrong passwords, join codes and teacher codes, and on fast chat messages
 - Rooms of up to 6 people (WebRTC mesh; the server only relays signaling messages)
 
 ## How it works
@@ -28,7 +29,7 @@ Browser A  <------ WebRTC video/audio (direct) ------>  Browser B
 
 ### 1. Install the tools (one time)
 
-- [Node.js](https://nodejs.org) 18 or newer (LTS is fine)
+- [Node.js](https://nodejs.org) 22.12 or newer (LTS is fine)
 - MongoDB, either of:
   - **MongoDB Atlas** (free cloud database, no install): create a free cluster and copy its connection string, or
   - **MongoDB Community Server** installed locally (connection string `mongodb://127.0.0.1:27017/virtual-classroom`)
@@ -51,7 +52,7 @@ cd ..
 Open `server/.env` and set:
 
 - `MONGO_URI` to your Atlas or local connection string
-- `JWT_SECRET` to any long random text
+- `JWT_SECRET` to long random text. This makes one: `node -p "crypto.randomBytes(32).toString('hex')"`
 
 ### 4. Install and start
 
@@ -123,7 +124,8 @@ virtual-classroom/
 | POST | /api/subjects | teacher, admin | Create a subject with a join code |
 | POST | /api/subjects/join | student | Enroll with a code |
 | POST | /api/subjects/:id/students | subject teacher, admin | Add a student by email |
-| DELETE | /api/subjects/:id/students/:studentId | subject teacher, admin | Remove a student |
+| DELETE | /api/subjects/:id/students/:studentId | subject teacher, admin | Remove a student; the code stops working for them |
+| POST | /api/subjects/:id/code | subject teacher, admin | Replace the join code |
 | DELETE | /api/subjects/:id | subject teacher, admin | Delete a subject that has no classes |
 | GET | /api/classes | logged in | List the classes you may see |
 | POST | /api/classes | subject teacher, admin | Schedule a class for a subject |

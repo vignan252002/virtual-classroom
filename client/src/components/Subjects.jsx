@@ -93,6 +93,11 @@ export function TeacherSubjects({ subjects, user, onChange }) {
     run(() => api(`/subjects/${s._id}`, { method: "DELETE" }), `${s.name} was deleted.`);
   }
 
+  function changeCode(s) {
+    if (!confirm(`Make a new code for ${s.name}? The old code stops working. Students already enrolled stay enrolled.`)) return;
+    run(() => api(`/subjects/${s._id}/code`, { method: "POST" }), (data) => `The new code for ${s.name} is ${data.code}.`);
+  }
+
   return (
     <section className="section" aria-labelledby="subjects-heading">
       <h2 id="subjects-heading">My subjects</h2>
@@ -108,6 +113,7 @@ export function TeacherSubjects({ subjects, user, onChange }) {
                   onClick={() => setOpenId(openId === s._id ? null : s._id)}>
                   {s.students.length} {s.students.length === 1 ? "student" : "students"}
                 </button>
+                <button className="link" disabled={busy} onClick={() => changeCode(s)}>New code</button>
                 <button className="link danger" disabled={busy} onClick={() => remove(s)}>Delete</button>
               </div>
             </li>
@@ -137,7 +143,7 @@ function Students({ subject, onChange, onClose }) {
   }
 
   function remove(s) {
-    if (!confirm(`Remove ${s.name} from ${subject.name}?`)) return;
+    if (!confirm(`Remove ${s.name} from ${subject.name}? They cannot use the code again, but you can add them back by email.`)) return;
     run(() => api(`${path}/${s._id}`, { method: "DELETE" }), `${s.name} was removed.`);
   }
 
